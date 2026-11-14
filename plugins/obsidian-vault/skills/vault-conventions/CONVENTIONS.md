@@ -35,7 +35,7 @@ Anywhere a routine needs the current date, take it from the system clock — nev
 
 ## Accessing the vault
 
-Reach the vault through the **`obsidian` CLI** (the `obsidian-cli` skill from `kepano/obsidian-skills`), not an MCP server — Obsidian must be open. Run `obsidian help` for the authoritative, always-current command list. Essentials:
+Reach the vault through the **`obsidian` CLI** (built into Obsidian 1.12.7+ and enabled under *Settings → General → Command line interface*; the `obsidian-cli` skill from `obsidianmd/obsidian-skills` documents it), not an MCP server — Obsidian must be open. Run `obsidian help` for the authoritative, always-current command list. Essentials:
 
 - **Read / search:** `obsidian read file="Note"`, `obsidian search query="…" limit=N`, `obsidian backlinks file="Note"`, `obsidian daily:read`.
 - **Create / edit:** `obsidian create name="Note" content="…"`, `obsidian append file="Note" content="…"`, `obsidian property:set name="key" value="…" file="Note"`, `obsidian daily:append content="…"`.
@@ -57,7 +57,7 @@ The scripts fail loudly on a missing `--vault` path rather than reporting a misl
 - `check_links` matches a wikilink by its basename, so path-qualified and relative links (`[[../Area/Note]]`) resolve. It also reports broken embeds (`![[…]]`) and `[[Note#Heading]]` links whose heading no longer exists. A dotted name such as `[[Node.js]]` is a note, not a `.js` file. **Not reported:** links to existing non-note files (`[[image.png]]`, `[[data.base]]`) and wikilinks inside code;
 - a file that is not valid UTF-8 is skipped and listed in the report, never guessed at or re-encoded; scripts that write preserve each file's line endings.
 
-Each script is `scripts/<name>.py` inside the `vault-conventions` skill directory, written `<vault-conventions>` below. From any routine that directory is the sibling `../vault-conventions/` — true in every install layout (Claude Code, Codex, OpenCode). Substitute its real path when you run a script; the shell's working directory is the vault or the project, not the skill. Point `--vault` at the vault folder:
+Each script is `scripts/<name>.py` inside the `vault-conventions` skill directory, written `<vault-conventions>` below. From any routine that directory is the sibling `../vault-conventions/` — true in every install layout (Claude Code, Codex, OpenCode). Substitute its real path when you run a script; the shell's working directory is the vault or the project, not the skill. Point `--vault` at the vault folder. **`python` means a Python 3.12+ interpreter** — where that name is missing or older, run the same command with `python3`, or with `py -3` where the Windows launcher is installed:
 
 | Script | Purpose | Invocation |
 |---|---|---|

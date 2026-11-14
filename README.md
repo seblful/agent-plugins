@@ -97,7 +97,7 @@ The codebase routines are split by **what they change**, each pairing a workflow
 
 Alongside the pair, one workflow changes the codebase's *baseline* rather than its code:
 
-- **update-from-template** (skill) — Pull the latest [Copier](https://copier.readthedocs.io/) template changes into a project, in any language. Requires a way to run Copier (`uvx --with jinja2-time copier`, `pipx run copier`, or a global install) and a git repo with a clean tree. Previews the template diff and takes a baseline from the project's *own* gates — discovered, not assumed — then branches, runs `copier update`, and owns what Copier could not decide: every conflict marker and `.rej` hunk resolved by intent under one rule — *the project wins on content, the template wins on shape* — with the resolution table keyed by what each file does (manifest, lockfile, hook config, assistant instructions, source skeleton) rather than what it is called. Ambiguities are surfaced rather than guessed. Adopts a template retroactively in a project with no answers file, by rendering a baseline to scratch and merging it in.
+- **update-from-template** (skill) — Pull the latest [Copier](https://copier.readthedocs.io/) template changes into a project, in any language. Previews the template diff, takes a baseline from the project's own gates, then branches, runs `copier update`, and resolves every conflict marker and `.rej` hunk by one rule — *the project wins on content, the template wins on shape* — surfacing ambiguities rather than guessing. Also adopts a template in a project that has no answers file. Requires a way to run Copier (`uvx`, `pipx`, or a global install) and a clean git tree.
 
 And one workflow tidies the repository itself rather than its code:
 
@@ -105,16 +105,16 @@ And one workflow tidies the repository itself rather than its code:
 
 ### obsidian-vault
 
-> Requires a **running Obsidian** instance, the **`obsidian` CLI** ([`kepano/obsidian-skills`](https://github.com/kepano/obsidian-skills)), and **Python 3.12+** for the deterministic scripts (stdlib only). See the [plugin README](plugins/obsidian-vault/README.md).
+> Requires a **running Obsidian** instance, the **`obsidian` CLI** (built into Obsidian 1.12.7+ — [enable it in settings](https://obsidian.md/help/cli)), and **Python 3.12+** for the deterministic scripts (stdlib only). See the [plugin README](plugins/obsidian-vault/README.md).
 
 - **vault-daily-format** (skill) — Normalize today's daily report (frontmatter, atomic tasks, titled links).
-- **vault-inbox-ingest** (skill) — Empty the Inbox: merge each raw capture into the right note (or create one), relocate its images, wire into a MOC, delete the consumed capture.
+- **vault-inbox-ingest** (skill) — Empty the Inbox: merge each raw capture into the right note (or create one), relocate its images, wire into a MOC, trash the consumed capture.
 - **vault-weekly-harvest** (skill) — Extract project-relevant knowledge from weekly reports into project notes, marking each report harvested.
 - **vault-weekly-report** (skill) — Synthesize this week's daily reports grouped by project and archive the dailies.
 - **vault-note-create** (skill) — Author a new source-of-truth reference note from a subject: plan scope and table of contents, then write a deep, modern note.
 - **vault-note-rewrite** (skill) — Refactor and expand fragmented notes into a source-of-truth reference note: audit and plan, then rewrite.
 - **vault-moc-create** (skill) — Build or restructure a Map of Content (MOC) for a domain; the canonical hub-building routine the other skills defer to.
-- **vault-accuracy-review** (skill) — Verify every claim in every note (excluding Logs and the archive) and stamp reviewed dates.
+- **vault-accuracy-review** (skill) — Verify every claim in every knowledge note (excluding logs, the Inbox, templates, and the archive), correct what a source proves wrong, and stamp reviewed dates.
 - **vault-structural-scan** (skill) — Fix broken wikilinks, misplaced files, frontmatter errors, stale MOCs, plus dead weight (stubs, orphans, duplicates, empty notes).
 - **vault-wikilink-sprint** (skill) — Add inline wikilinks between conceptually related notes, starting at hub notes.
 - **vault-cleanup** (skill; Claude agent) — Mechanical file hygiene: attachment renames, markdown-to-wikilink conversion, orphan attachments, empty folders.

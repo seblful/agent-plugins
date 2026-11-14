@@ -11,10 +11,29 @@ LINK_RE = re.compile(r"\]\(([^)\s]+)\)")
 CODE_RE = re.compile(r"```.*?```|`[^`\n]*`", re.DOTALL)
 SKIP_LINK_PREFIXES = ("http://", "https://", "mailto:", "#")
 REQUIRED_PHRASES = ("Use when", "Not for")
+PAREN_RE = re.compile(r"\(([^)]*)\)")
+POINTER_RE = re.compile(r"/?([a-z]+(?:-[a-z]+)+)")
+# Names a description may point at that live outside this repo: host commands
+# and other marketplaces' skills.
+EXTERNAL_SKILLS = frozenset(
+    {"code-review", "security-review", "claude-md-management", "code-simplifier"}
+)
+
+
+def is_quoted(value: str) -> bool:
+    return len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'"
 
 
 def read_frontmatter(path: Path) -> dict[str, str]:
     """Return the flat `key: value` pairs of a markdown file's frontmatter."""
+    return {
+        key: value[1:-1].replace('\\"', '"') if is_quoted(value) else value
+        for key, value in raw_frontmatter(path).items()
+    }
+
+
+def raw_frontmatter(path: Path) -> dict[str, str]:
+    """Return the frontmatter's flat `key: value` pairs with their quotes kept."""
     lines = path.read_text(encoding="utf-8").splitlines()
     if not lines or lines[0].strip() != "---":
         return {}
@@ -25,10 +44,7 @@ def read_frontmatter(path: Path) -> dict[str, str]:
         key, sep, value = line.partition(":")
         if not sep or line.startswith((" ", "\t", "-")):
             continue
-        value = value.strip()
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
-            value = value[1:-1].replace('\\"', '"')
-        fields[key.strip()] = value
+        fields[key.strip()] = value.strip()
     return fields
 
 
@@ -37,6 +53,12 @@ def check_manifests(root: Path) -> list[str]:
         (root / ".claude-plugin/marketplace.json").read_text(encoding="utf-8")
     )
     errors = []
+    listed = {(root / entry["source"]).resolve() for entry in marketplace["plugins"]}
+    for plugin_dir in sorted(root.glob("plugins/*/")):
+        if plugin_dir.resolve() not in listed:
+            errors.append(
+                f"{plugin_dir.relative_to(root).as_posix()}: not listed in marketplace.json"
+            )
     for entry in marketplace["plugins"]:
         manifest_path = root / entry["source"] / ".claude-plugin/plugin.json"
         if not manifest_path.is_file():
@@ -59,18 +81,34 @@ def check_components(root: Path) -> list[str]:
     readme = (root / "README.md").read_text(encoding="utf-8")
     skills = sorted(root.glob("plugins/*/skills/*/SKILL.md"))
     agents = sorted(root.glob("plugins/*/agents/*.md"))
+    known = {p.parent.name for p in skills} | {p.stem for p in agents}
     for path in skills + agents:
         rel = path.relative_to(root).as_posix()
         expected = path.parent.name if path.name == "SKILL.md" else path.stem
         fields = read_frontmatter(path)
+        if not is_quoted(raw_frontmatter(path).get("description", '""')):
+            errors.append(f"{rel}: description is not quoted")
         if fields.get("name") != expected:
             errors.append(f"{rel}: name {fields.get('name')!r} != {expected!r}")
         description = fields.get("description", "")
         for phrase in REQUIRED_PHRASES:
             if phrase not in description:
                 errors.append(f"{rel}: description lacks {phrase!r}")
+        for group in PAREN_RE.findall(description):
+            for pointer in POINTER_RE.findall(group):
+                if pointer not in known and pointer not in EXTERNAL_SKILLS:
+                    errors.append(
+                        f"{rel}: description points at unknown skill {pointer!r}"
+                    )
         if f"**{expected}**" not in readme:
             errors.append(f"{rel}: no **{expected}** bullet in README.md")
+        plugin_readme = root / "plugins" / path.relative_to(root).parts[1] / "README.md"
+        if plugin_readme.is_file() and f"**{expected}**" not in plugin_readme.read_text(
+            encoding="utf-8"
+        ):
+            errors.append(
+                f"{rel}: no **{expected}** bullet in {plugin_readme.relative_to(root).as_posix()}"
+            )
     for path in root.glob("plugins/*/skills/**/*.md"):
         text = path.read_text(encoding="utf-8")
         rel = path.relative_to(root).as_posix()
@@ -108,6 +146,19 @@ def version_of(text: str | None) -> str | None:
     return json.loads(text)["version"] if text else None
 
 
+def version_error(
+    label: str, changed: str, base: str, old: str | None, new: str
+) -> str | None:
+    """A version must move forward from `base`; None when it did, or `base` has none."""
+    if old is None:
+        return None
+    if old == new:
+        return f"{label}: {changed} since {base} but version is still {old}"
+    if tuple(map(int, new.split("."))) < tuple(map(int, old.split("."))):
+        return f"{label}: version went backwards since {base}, {old} -> {new}"
+    return None
+
+
 def check_versions(root: Path, base: str) -> list[str]:
     """Every plugin changed since `base` bumps its own and the marketplace version."""
     changed = subprocess.run(
@@ -124,17 +175,26 @@ def check_versions(root: Path, base: str) -> list[str]:
         current = root / rel
         if not current.is_file():
             continue
-        old = version_of(git_show(root, base, rel))
-        if old is not None and old == version_of(current.read_text(encoding="utf-8")):
-            errors.append(f"{name}: changed since {base} but version is still {old}")
+        error = version_error(
+            name,
+            "changed",
+            base,
+            version_of(git_show(root, base, rel)),
+            version_of(current.read_text(encoding="utf-8")),
+        )
+        if error:
+            errors.append(error)
     if changed:
         rel = ".claude-plugin/marketplace.json"
-        old = version_of(git_show(root, base, rel))
-        new = version_of((root / rel).read_text(encoding="utf-8"))
-        if old is not None and old == new:
-            errors.append(
-                f"marketplace: plugins changed since {base} but version is still {old}"
-            )
+        error = version_error(
+            "marketplace",
+            "plugins changed",
+            base,
+            version_of(git_show(root, base, rel)),
+            version_of((root / rel).read_text(encoding="utf-8")),
+        )
+        if error:
+            errors.append(error)
     return errors
 
 

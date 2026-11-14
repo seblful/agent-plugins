@@ -128,3 +128,58 @@ def test_versions_must_bump_with_changes(repo: Path) -> None:
     marketplace["version"] = "1.0.1"
     write(repo / ".claude-plugin/marketplace.json", json.dumps(marketplace))
     assert check_repo.check_versions(repo, "HEAD") == []
+
+
+def test_unquoted_description_is_reported(repo: Path) -> None:
+    write(
+        repo / "plugins/demo/skills/beta/SKILL.md",
+        f"---\nname: beta\ndescription: {GOOD_DESC}\n---\n",
+    )
+    assert check_repo.check_components(repo) == [
+        "plugins/demo/skills/beta/SKILL.md: description is not quoted"
+    ]
+
+
+def test_unregistered_plugin_directory_is_reported(repo: Path) -> None:
+    write(
+        repo / "plugins/stray/.claude-plugin/plugin.json",
+        json.dumps({"name": "stray", "version": "0.1.0", "description": "Stray."}),
+    )
+    assert check_repo.check_manifests(repo) == [
+        "plugins/stray: not listed in marketplace.json"
+    ]
+
+
+def test_plugin_readme_must_list_every_component(repo: Path) -> None:
+    write(repo / "plugins/demo/README.md", "- **alpha** — does a thing\n")
+    assert check_repo.check_components(repo) == [
+        "plugins/demo/skills/beta/SKILL.md: no **beta** bullet in plugins/demo/README.md"
+    ]
+
+
+def test_pointer_to_a_missing_skill_is_reported(repo: Path) -> None:
+    desc = (
+        "Does a thing. Use when asked. Not for one diff (alpha, /code-review), "
+        "old work (gone-skill), or agent rules (claude-md-management)."
+    )
+    write(repo / "plugins/demo/skills/beta/SKILL.md", skill_md("beta", desc))
+    assert check_repo.check_components(repo) == [
+        "plugins/demo/skills/beta/SKILL.md: description points at unknown skill 'gone-skill'"
+    ]
+
+
+def test_version_must_not_go_backwards(repo: Path) -> None:
+    git(repo, "init", "-q")
+    git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "add", ".")
+    git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "base")
+    write(repo / "plugins/demo/skills/beta/SKILL.md", skill_md("beta", body="changed"))
+    write(
+        repo / "plugins/demo/.claude-plugin/plugin.json",
+        json.dumps({"name": "demo", "version": "0.0.9", "description": "Demo plugin."}),
+    )
+    marketplace = json.loads((repo / ".claude-plugin/marketplace.json").read_text())
+    marketplace["version"] = "1.0.10"
+    write(repo / ".claude-plugin/marketplace.json", json.dumps(marketplace))
+    assert check_repo.check_versions(repo, "HEAD") == [
+        "demo: version went backwards since HEAD, 0.1.0 -> 0.0.9"
+    ]

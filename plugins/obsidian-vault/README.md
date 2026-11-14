@@ -11,7 +11,7 @@ Deterministic, repeatable checks — broken links, frontmatter schema, footnote 
 These routines run inside a **live Obsidian vault**, not a code repo, and reach it through the **`obsidian` CLI** — not an MCP server. Before using this plugin:
 
 1. **Obsidian must be open** on the target vault while a routine runs (the CLI talks to the running app so the live index, daily-note config, and wikilink resolution stay correct).
-2. **The `obsidian` CLI must be installed.** It ships as the `obsidian-cli` skill from [`kepano/obsidian-skills`](https://github.com/kepano/obsidian-skills). Run `obsidian help` to confirm it's available and to see the authoritative command list.
+2. **The `obsidian` CLI must be enabled.** It ships with the Obsidian installer (1.12.7+): turn on *Settings → General → Command line interface* and follow the prompt to register it ([docs](https://obsidian.md/help/cli)). Run `obsidian help` to confirm it's available and to see the authoritative command list. The `obsidian-cli` skill from [`obsidianmd/obsidian-skills`](https://github.com/obsidianmd/obsidian-skills) teaches your assistant the commands; it does not install the CLI.
 3. **Python 3.12+** must be on `PATH` for the deterministic [`scripts/`](skills/vault-conventions/scripts). They use the standard library only — nothing to `pip install`.
 
 Moves, renames, and deletes go through `obsidian move`, `obsidian rename`, and `obsidian delete` (trash, never `permanent`), so Obsidian updates links when the vault's *Automatically update internal links* setting is on — never `mv` or `rm`. Every routine that changes files first runs a safety preflight (a clean git tree or a checkpoint commit; otherwise a backup), then plans, applies, and reports what it changed in one turn — it stops to ask only when the preflight or an unclear request needs it — see [CONVENTIONS → Before changing anything](skills/vault-conventions/CONVENTIONS.md#before-changing-anything).
@@ -36,6 +36,10 @@ Every routine is a skill that can be requested by name. Claude Code also exposes
 - **vault-structural-scan** — Fix broken wikilinks, misplaced files, frontmatter errors, stale MOCs, plus dead weight (stubs, orphans, duplicates, empty notes).
 - **vault-wikilink-sprint** — Add inline prose wikilinks between conceptually related notes, starting at the most isolated hub notes.
 - **vault-cleanup** — Mechanical file-level hygiene: rename image attachments to the naming convention and rewrite their links, convert stray markdown links to wikilinks, report orphan/broken attachments, and prune empty folders. The file-level counterpart to `vault-structural-scan`; it plans before every apply, stops only when the plan looks wrong in kind or scale, and flags deletions rather than making them.
+
+### Reference
+
+- **vault-conventions** — The conventions, authoring standard, and deterministic scripts every routine above reads. Changes nothing itself.
 
 ### Agent
 

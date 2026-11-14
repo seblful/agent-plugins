@@ -9,7 +9,7 @@ allowed-tools: Read, Glob, Bash(git for-each-ref *), Bash(git worktree list *), 
 
 Remove the branches and worktrees a repository has outgrown — **inventory first, delete only on approval**.
 
-`the user's request` names a repo path, a folder holding several repos, or nothing (the current repo). A folder that is not itself a repo → find the repos in it (`find <dir> -maxdepth 3 -name .git`) and run Phase 0 in each; Phase 2 then presents one plan grouped by repo.
+`the user's request` names a repo path, a folder holding several repos, or nothing (the current repo). A folder that is not itself a repo → find the repos in it, up to two folders down (`find <dir> -maxdepth 3 -name .git`; in PowerShell `Get-ChildItem <dir> -Depth 2 -Force -Filter .git`) and run Phase 0 in each; Phase 2 then presents one plan grouped by repo.
 
 **Scope: local branches, worktrees, and worktree folders.** Remote branches only when the request says `remote`. Stashes, tags, and history are out of scope — name any stray stash in the report and touch nothing.
 
@@ -41,8 +41,10 @@ git for-each-ref --merged=<default> refs/heads --format='%(refname:short)'
 **Test against `<remote>/<default>`, not the local `<default>`, when the local one is behind it** — a stale local default makes merged work look unmerged. For each branch not merged, the squash check — it builds one unreferenced commit with the branch's whole diff and asks whether the default already has that patch:
 
 ```
-git cherry <default> $(git commit-tree <branch>^{tree} -p $(git merge-base <default> <branch>) -m _)
+git cherry <default> $(git commit-tree '<branch>^{tree}' -p $(git merge-base <default> <branch>) -m _)
 ```
+
+Keep the quotes — unquoted, PowerShell reads `{tree}` as a script block and the command fails.
 
 `-` → squash- or rebase-merged. `+` → unmerged. The dangling commit is never referenced and `git gc` collects it.
 
