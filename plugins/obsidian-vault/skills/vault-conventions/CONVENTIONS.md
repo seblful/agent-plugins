@@ -15,17 +15,19 @@ When a vault's real convention and a default here disagree, follow the vault and
 
 ## Before changing anything
 
-**Every routine that rewrites, moves, or deletes vault files runs this gate: preflight, audit, stop for approval — nothing changes before the user says yes.** An unreviewed bulk edit across a vault is the one failure these routines cannot cheaply undo.
+**Every routine that rewrites, moves, or deletes vault files runs preflight, plan, apply, report — in one turn, with no approval stop.** The user asked for the routine and the preflight makes every change revertible, so a second "yes" is a round-trip without a decision. The preflight is what makes that safe: never skip it.
 
 1. **Phase 0 — Safety preflight.**
    - **Git vault** (`git -C VAULT rev-parse --is-inside-work-tree` prints `true`): run `git -C VAULT status --porcelain -- .`. Empty output → proceed. Otherwise show the dirty paths and offer a checkpoint commit (`git -C VAULT add -A -- .`, then `git -C VAULT commit -m "chore: checkpoint before <routine>"`); commit only on the user's yes. Start on a dirty tree only if the user explicitly says so — otherwise the routine's changes cannot be told apart from theirs or reverted on their own.
    - **No git:** tell the user to back up the vault folder (a copy, or a sync/backup snapshot they can restore), and wait for them to confirm.
    - **Not dirty:** changes confined to `.obsidian/workspace.json` or `.obsidian/workspace-mobile.json` — Obsidian rewrites them while it is open.
-2. **Audit.** Run the routine's read-only phases and present the findings or plan: every file it will change, create, move, or delete, and what changes in each. Scripts run without `--apply` here.
-3. **Stop and ask.** End the turn with the routine's approval question and change nothing until the user answers. Apply only what they approve — a partial yes is a partial apply.
-4. **Apply, then verify** with the routine's own checks.
+2. **Plan.** Run the routine's read-only phases and settle the plan: every file it will change, create, move, or delete, and what changes in each. Scripts run without `--apply` here.
+3. **Apply, then verify** with the routine's own checks — straight after the plan, in the same turn.
+4. **Report** the plan as applied: every file changed, created, moved, or trashed, and everything flagged or skipped with its reason. The report is the user's review — an edit missing from it is an unreviewed edit.
 
-A routine called from inside another routine's approved apply phase (e.g. `vault-moc-create` building a hub the plan named) skips steps 1–3: the caller's gate already covered that work, and its own edits would read as a dirty tree.
+**Stop and ask only when** the preflight says to (dirty tree, no git), the request leaves the vault, scope, or target unclear, or the routine names its own stop (`vault-cleanup`: a plan that looks wrong in kind or scale). Never ask "shall I apply?".
+
+A routine called from inside another routine's apply phase (e.g. `vault-moc-create` building a hub the plan named) skips step 1: the caller's preflight already covered that work, and its own edits would read as a dirty tree.
 
 ## Today's date
 

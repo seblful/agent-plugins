@@ -1,6 +1,6 @@
 ---
 name: vault-wikilink-sprint
-description: "Propose, then on approval add, inline prose wikilinks between conceptually related notes across an Obsidian vault, starting with the most isolated hub notes — prose links only. Use when the user asks to connect, interlink, or add wikilinks across the vault, or to fix isolated notes. Not for See Also sections or MOC curation (vault-moc-create, vault-structural-scan), broken links (vault-structural-scan), or markdown-to-wikilink conversion (vault-cleanup)."
+description: "Add inline prose wikilinks between conceptually related notes across an Obsidian vault, starting with the most isolated hub notes — prose links only. Use when the user asks to connect, interlink, or add wikilinks across the vault, or to fix isolated notes. Not for See Also sections or MOC curation (vault-moc-create, vault-structural-scan), broken links (vault-structural-scan), or markdown-to-wikilink conversion (vault-cleanup)."
 allowed-tools: Read, Glob, Grep
 ---
 
@@ -27,7 +27,7 @@ Start from the under-connected notes the data points at: `python "<vault-convent
 
 **Output:** the ordered hub list, most isolated first.
 
-## Phase 2 — Propose links
+## Phase 2 — Plan the links
 
 For each hub, in order:
 
@@ -36,18 +36,14 @@ For each hub, in order:
 3. Record each link: the note, the phrase that becomes the link, and the target.
 4. Check bidirectionality — record a natural link back where it's missing.
 
-**Output:** the proposed links, grouped by note.
+**Output:** the planned links, grouped by note.
 
-## Phase 3 — Stop and ask
+## Phase 3 — Apply and verify
 
-Present the proposals and ask: *"Add these links? Reply 'Yes', or name the notes to link."* Change nothing until the user answers.
-
-## Phase 4 — Apply and verify
-
-Add the approved links inline, changing no other wording, and bump `modified` on each note you edited (CONVENTIONS → Frontmatter). Then re-run `check_links.py --vault VAULT` and fix any broken link you introduced.
+Add the planned links inline, changing no other wording, and bump `modified` on each note you edited (CONVENTIONS → Frontmatter). Then re-run `check_links.py --vault VAULT` and fix any broken link you introduced.
 
 ## Report
 
-Hubs processed; links added per note; back-links added; proposals the user declined.
+Hubs processed; links added per note (the phrase and its target); back-links added.
 
 **Not a finding:** an orphan that is a standalone task list, plan, or log note — it needs no links; a concept mentioned only in a heading, a code block, or a quotation — don't link there.

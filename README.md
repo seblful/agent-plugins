@@ -111,8 +111,8 @@ And one workflow tidies the repository itself rather than its code:
 - **vault-inbox-ingest** (skill) — Empty the Inbox: merge each raw capture into the right note (or create one), relocate its images, wire into a MOC, delete the consumed capture.
 - **vault-weekly-harvest** (skill) — Extract project-relevant knowledge from weekly reports into project notes, marking each report harvested.
 - **vault-weekly-report** (skill) — Synthesize this week's daily reports grouped by project and archive the dailies.
-- **vault-note-create** (skill) — Author a new source-of-truth reference note from a subject: plan scope and table of contents, then write a deep, modern note on approval.
-- **vault-note-rewrite** (skill) — Refactor and expand fragmented notes into a source-of-truth reference note: audit and plan, then rewrite on approval.
+- **vault-note-create** (skill) — Author a new source-of-truth reference note from a subject: plan scope and table of contents, then write a deep, modern note.
+- **vault-note-rewrite** (skill) — Refactor and expand fragmented notes into a source-of-truth reference note: audit and plan, then rewrite.
 - **vault-moc-create** (skill) — Build or restructure a Map of Content (MOC) for a domain; the canonical hub-building routine the other skills defer to.
 - **vault-accuracy-review** (skill) — Verify every claim in every note (excluding Logs and the archive) and stamp reviewed dates.
 - **vault-structural-scan** (skill) — Fix broken wikilinks, misplaced files, frontmatter errors, stale MOCs, plus dead weight (stubs, orphans, duplicates, empty notes).

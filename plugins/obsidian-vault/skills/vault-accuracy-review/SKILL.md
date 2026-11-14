@@ -1,12 +1,12 @@
 ---
 name: vault-accuracy-review
-description: "Fact-check knowledge notes across an Obsidian vault against real sources — verify every claim, propose corrections with citations, then on approval correct them in place and stamp each note's reviewed date. Use when the user asks to fact-check, verify, or review the vault's notes for accuracy or outdated information. Not for logs, the Inbox, templates, or the archive; not for structure or links (vault-structural-scan) or restructuring one note (vault-note-rewrite)."
+description: "Fact-check knowledge notes across an Obsidian vault against real sources — verify every claim, correct the errors in place with citations, and stamp each note's reviewed date. Use when the user asks to fact-check, verify, or review the vault's notes for accuracy or outdated information. Not for logs, the Inbox, templates, or the archive; not for structure or links (vault-structural-scan) or restructuring one note (vault-note-rewrite)."
 allowed-tools: Read, Glob, Grep, WebSearch, WebFetch
 ---
 
 # Factual Accuracy Review
 
-Read every note in scope and verify its content is factually correct. Propose corrections, apply the approved ones in place, then stamp each note so it isn't needlessly re-reviewed next session. Frontmatter, link, language, date, and script rules live in [CONVENTIONS.md](../vault-conventions/CONVENTIONS.md).
+Read every note in scope and verify its content is factually correct. Correct what a source proves wrong in place, then stamp each note so it isn't needlessly re-reviewed next session. Frontmatter, link, language, date, and script rules live in [CONVENTIONS.md](../vault-conventions/CONVENTIONS.md).
 
 **Scope:** every note in the vault **except**:
 
@@ -39,19 +39,15 @@ Check *every* factual claim in each note, not a subset. Verify against real sour
 
 **Not a finding:** a claim you could not verify either way — report it as unverified rather than "correcting" it; style or structure you'd write differently.
 
-## Phase 3 — Stop and ask
+## Phase 3 — Apply
 
-Present the findings and ask: *"Apply these corrections and stamp the reviewed notes? Reply 'Yes', or name the notes to apply."* Change nothing until the user answers.
-
-## Phase 4 — Apply
-
-For each approved note:
+For each note in the batch:
 
 - Correct the errors in place. When a correction references another vault note, link it as a `[[wikilink]]` (resolve the exact filename; use `[[Note#Section]]` for a specific section) per CONVENTIONS → Links; cite the source per CONVENTIONS → Links (footnotes).
 - Bump `modified` to today on every note you corrected (CONVENTIONS → Frontmatter).
 - Set `reviewed` to today (CONVENTIONS → Today's date, `YYYY-MM-DD`). A fully-correct note gets its `reviewed` bumped too — the verification itself has value — but not its `modified`.
 
-## Phase 5 — Verify
+## Phase 4 — Verify
 
 Run `check_footnotes.py --vault VAULT` and `check_links.py --vault VAULT` (CONVENTIONS → Deterministic checks) and fix any footnote or wikilink breakage your corrections introduced.
 

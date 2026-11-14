@@ -1,6 +1,6 @@
 ---
 name: vault-structural-scan
-description: "Audit a whole Obsidian vault's note content for structural problems and dead weight — broken wikilinks, frontmatter errors, heading structure, misplaced files, stale MOCs, stubs, orphan notes, duplicates, empty notes — then fix what you approve. Use when the user asks to scan, audit, health-check, or tidy the vault's notes. Not for files and link syntax — attachments, markdown-to-wikilink, empty folders (vault-cleanup) — nor rewriting one note (vault-note-rewrite)."
+description: "Audit a whole Obsidian vault's note content for structural problems and dead weight — broken wikilinks, frontmatter errors, heading structure, misplaced files, stale MOCs, stubs, orphan notes, duplicates, empty notes — then fix what has an unambiguous fix and flag the rest. Use when the user asks to scan, audit, health-check, or tidy the vault's notes. Not for files and link syntax — attachments, markdown-to-wikilink, empty folders (vault-cleanup) — nor rewriting one note (vault-note-rewrite)."
 allowed-tools: Read, Glob, Grep
 ---
 
@@ -25,7 +25,7 @@ Run the scripts (CONVENTIONS → Deterministic checks) and use their JSON as the
 
 ## Phase 2 — Audit
 
-Work through every check below and record each finding with its proposed fix — or "flag" when the fix needs the user. Change nothing yet.
+Work through every check below and record each finding with its planned fix — or "flag" when the fix is ambiguous or editorial and needs the user. Change nothing yet.
 
 ### Frontmatter
 
@@ -55,10 +55,10 @@ Learn the vault's folder structure and what each folder holds; flag notes that c
 
 Find notes that are neither knowledge worth having nor useful navigation points.
 
-- **Stubs** (`#stub` or near-empty) — propose completing them, or a concrete plan plus the `#stub` tag; flag if pointless.
-- **Orphans** (from `--orphans`: no incoming or outgoing links) — propose a `[[wikilink]]` from a related note or MOC; flag if the note has no place.
-- **Duplicates** (same topic, different notes) — propose consolidating into the canonical note and cross-linking with one marked primary; flag the redundant copy.
-- **Empty notes** (title only) — propose content, or flag.
+- **Stubs** (`#stub` or near-empty) — flag, recommending what would complete it (`vault-note-create` / `vault-note-rewrite`) or that it is pointless. Writing its content is authoring, not a structural fix.
+- **Orphans** (from `--orphans`: no incoming or outgoing links) — add a `[[wikilink]]` from a related note or MOC; flag if the note has no place.
+- **Duplicates** (same topic, different notes) — flag, naming the canonical note and what the other adds. Merging two notes' content is never done unasked.
+- **Empty notes** (title only) — flag.
 
 ### Stale MOCs
 
@@ -70,25 +70,21 @@ Treat MOCs (detected by role — CONVENTIONS → MOCs) as structural assertions 
 
 Deciding what a MOC *should* cover, restructuring its sections, or creating a new MOC is editorial work for `vault-moc-create` — flag the need; don't build it here.
 
-**Output:** the findings — fixes proposed (file → change), flags (file → reason), and deletion candidates (file → reason).
+**Output:** the findings — fixes planned (file → change), flags (file → reason), and deletion candidates (file → reason).
 
-## Phase 3 — Stop and ask
+## Phase 3 — Apply and verify
 
-Present the findings and ask: *"Apply these fixes? Reply 'Yes', or name the ones to apply."* Change nothing until the user answers.
-
-## Phase 4 — Apply and verify
-
-Apply exactly the approved fixes, and bump `modified` on every note whose content you changed (CONVENTIONS → Frontmatter). Re-run both scripts and fix any breakage the edits introduced.
+Apply exactly the planned fixes — a flag or a deletion candidate is reported, never acted on — and bump `modified` on every note whose content you changed (CONVENTIONS → Frontmatter). Re-run both scripts and fix any breakage the edits introduced.
 
 ## Report
 
-Files fixed (with what changed); files flagged for review (with reason); broken links resolved vs. flagged; dead weight completed, connected, or consolidated; every deletion candidate (with reason).
+Files fixed (with what changed); files flagged for review (with reason); broken links resolved vs. flagged; dead weight connected or flagged; every deletion candidate (with reason).
 
 ## Judgment
 
 - A note with a few lines of real, accurate content is not a stub or a deletion candidate — short is fine, empty is not.
 - Don't restructure or delete notes that are merely different in style — only fix what's genuinely wrong.
-- When merging duplicates, keep the version that's more accurate, complete, or better formatted — not necessarily the older one.
+- When naming the canonical note among duplicates, pick the version that's more accurate, complete, or better formatted — not necessarily the older one.
 - For MOCs: only mechanical upkeep (broken entries, obviously-missing notes). If a MOC's structure or scope seems wrong, flag it — don't redesign it.
 
 **Not a finding:**

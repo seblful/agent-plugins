@@ -1,12 +1,12 @@
 ---
 name: vault-note-rewrite
-description: "Rewrite informal or fragmented notes into a durable source-of-truth reference note in an Obsidian vault — audit and plan first, then on approval restructure, correct, and expand. Use when the user asks to rewrite, refactor, restructure, expand, or clean up the content of a specific note or pasted notes. Not for today's daily note (vault-daily-format), vault-wide structural fixes (vault-structural-scan), or file and link tidying (vault-cleanup)."
+description: "Rewrite informal or fragmented notes into a durable source-of-truth reference note in an Obsidian vault — audit and plan first, then restructure, correct, and expand. Use when the user asks to rewrite, refactor, restructure, expand, or clean up the content of a specific note or pasted notes. Not for today's daily note (vault-daily-format), vault-wide structural fixes (vault-structural-scan), or file and link tidying (vault-cleanup)."
 allowed-tools: Read, Glob, Grep, WebSearch, WebFetch
 ---
 
 # Rewrite Into Reference Note
 
-Refactor, correct, and expand fragmented notes into the vault's authoritative reference on the subject: audit and plan before touching anything, get approval, then rewrite. The authoring standard — audience, voice, technical standards, diagrams, document shape, and the two-step workflow — lives in [AUTHORING.md](../vault-conventions/AUTHORING.md); vault mechanics and the deterministic scripts live in [CONVENTIONS.md](../vault-conventions/CONVENTIONS.md). Read both before planning.
+Refactor, correct, and expand fragmented notes into the vault's authoritative reference on the subject: audit and plan before touching anything, then rewrite. The authoring standard — audience, voice, technical standards, diagrams, document shape, and the plan-then-write workflow — lives in [AUTHORING.md](../vault-conventions/AUTHORING.md); vault mechanics and the deterministic scripts live in [CONVENTIONS.md](../vault-conventions/CONVENTIONS.md). Read both before planning.
 
 ## Input
 
@@ -29,12 +29,12 @@ Resolve the audience and domain (AUTHORING → Audience and domain), audit the s
 - **Connections** — existing notes to link out to, and the notes that should link back in (AUTHORING → Connecting the note).
 - **Table of contents** — the full `##`/`###`/`####` outline of the rewritten note(s), following AUTHORING → Document shape.
 
-Output only the plan, then ask: *"Do you approve this plan? Type 'Yes' to proceed with the rewrite."* Stop and wait.
+**Output:** the plan. Go straight to Step 2.
 
-## Step 2 — Rewrite (after approval)
+## Step 2 — Rewrite
 
-Apply the approved plan and the AUTHORING standard. If the source is an existing vault note, rewrite it in place and bump `modified` per CONVENTIONS; if it's pasted text, create the note per CONVENTIONS → Creating notes. Preserve what already works — keep the source's language, and retain its images, embeds, and citations in their logical positions, re-formatted per CONVENTIONS → Links and Body formatting. Connect it per AUTHORING → Connecting the note, then verify before reporting (AUTHORING → Verify before done).
+Apply the plan and the AUTHORING standard. If the source is an existing vault note, rewrite it in place and bump `modified` per CONVENTIONS; if it's pasted text, create the note per CONVENTIONS → Creating notes. Preserve what already works — keep the source's language, and retain its images, embeds, and citations in their logical positions, re-formatted per CONVENTIONS → Links and Body formatting. Connect it per AUTHORING → Connecting the note, then verify before reporting (AUTHORING → Verify before done).
 
 ## Report
 
-The note(s) rewritten (paths), the structural changes and corrections applied, content cut, technology updated, sources cited, and connections added.
+The plan followed (audience, shape), the note(s) rewritten (paths), the structural changes and corrections applied, content cut, technology updated, sources cited, and connections added.

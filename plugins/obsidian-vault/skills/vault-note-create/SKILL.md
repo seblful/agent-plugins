@@ -1,12 +1,12 @@
 ---
 name: vault-note-create
-description: "Author a new durable source-of-truth reference note in an Obsidian vault — plan the scope and table of contents first, then on approval write a deep, researched, cited note and link it in. Use when the user asks to create or write a reference, concept, or knowledge note on a topic. Not for a subject the vault already has a note on (vault-note-rewrite), a MOC or index (vault-moc-create), or quick captures (vault-inbox-ingest)."
+description: "Author a new durable source-of-truth reference note in an Obsidian vault — plan the scope and table of contents first, then write a deep, researched, cited note and link it in. Use when the user asks to create or write a reference, concept, or knowledge note on a topic. Not for a subject the vault already has a note on (vault-note-rewrite), a MOC or index (vault-moc-create), or quick captures (vault-inbox-ingest)."
 allowed-tools: Read, Glob, Grep, WebSearch, WebFetch
 ---
 
 # Create Reference Note
 
-Turn a subject into the vault's authoritative reference note on it: plan before writing, get approval, then author a deep note its intended reader can rely on. The authoring standard — audience, voice, technical standards, diagrams, document shape, and the two-step workflow — lives in [AUTHORING.md](../vault-conventions/AUTHORING.md); vault mechanics and the deterministic scripts live in [CONVENTIONS.md](../vault-conventions/CONVENTIONS.md). Read both before planning.
+Turn a subject into the vault's authoritative reference note on it: plan before writing, then author a deep note its intended reader can rely on. The authoring standard — audience, voice, technical standards, diagrams, document shape, and the plan-then-write workflow — lives in [AUTHORING.md](../vault-conventions/AUTHORING.md); vault mechanics and the deterministic scripts live in [CONVENTIONS.md](../vault-conventions/CONVENTIONS.md). Read both before planning.
 
 ## Input
 
@@ -29,12 +29,12 @@ First check whether the vault already covers the subject (search per CONVENTIONS
 - **Connections** — existing notes this one will link out to, and the notes that should link back in (AUTHORING → Connecting the note).
 - **Table of contents** — the full `##`/`###`/`####` outline, following AUTHORING → Document shape.
 
-Output only the plan, then ask: *"Do you approve this plan? Type 'Yes' to proceed with the note creation."* Stop and wait.
+**Output:** the plan. Go straight to Step 2.
 
-## Step 2 — Write the note (after approval)
+## Step 2 — Write the note
 
-Write the note(s) into the right folder following the approved table of contents and the AUTHORING standard throughout — grounded and cited, depth over breadth, modern and timeless, diagrams where they clarify structure. If the approved shape is a cluster, build its hub with `vault-moc-create`. Connect it per CONVENTIONS → Creating notes and AUTHORING → Connecting the note (frontmatter, footnote citations, links out, and links in from related notes). Then verify before reporting (AUTHORING → Verify before done).
+Write the note(s) into the right folder following the planned table of contents and the AUTHORING standard throughout — grounded and cited, depth over breadth, modern and timeless, diagrams where they clarify structure. If the planned shape is a cluster, build its hub with `vault-moc-create`. Connect it per CONVENTIONS → Creating notes and AUTHORING → Connecting the note (frontmatter, footnote citations, links out, and links in from related notes). Then verify before reporting (AUTHORING → Verify before done).
 
 ## Report
 
-The note(s) created (paths), the sections written, sources cited, and how it was connected (links out, links in, MOC).
+The plan followed (audience, scope, shape, exclusions), the note(s) created (paths), the sections written, sources cited, and how it was connected (links out, links in, MOC).

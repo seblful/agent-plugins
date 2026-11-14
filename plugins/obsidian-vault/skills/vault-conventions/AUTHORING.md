@@ -70,15 +70,17 @@ The note joins the vault's graph, not just a folder. Go beyond the CONVENTIONS m
 
 Bidirectionality is the goal (the `vault-wikilink-sprint` principle), done at authoring time instead of as later cleanup.
 
-## Interactive workflow
+## Workflow
 
-These skills **never** emit the final note in one shot. They gate on the user, per CONVENTIONS → Before changing anything:
+These skills **plan before they write**, then write in the same turn — no approval stop (CONVENTIONS → Before changing anything). A note written without a plan drifts in scope and comes out shallow:
 
 0. **Safety preflight** (CONVENTIONS → Before changing anything) — writing the note also edits existing notes to link it in.
-1. **Research and plan.** Resolve the audience and domain (Audience and domain), ground the subject (Research and grounding), and survey the graph (Connecting the note), then produce the plan your skill defines — audience, scope/audit fields, the one-note-or-cluster decision (Scoping), exclusions, tech choices, planned connections, and a full hierarchical `##`/`###`/`####` Table of Contents following the document shape above. Output only the plan.
-2. **Stop and ask.** End the planning turn with the skill's approval question and generate nothing further until the user answers.
-3. **Execute on approval.** Write the note(s) into the vault per CONVENTIONS (frontmatter, links, footnote citations, connections), following the approved Table of Contents.
-4. **Verify before reporting** (Verify before done).
+1. **Research and plan.** Resolve the audience and domain (Audience and domain), ground the subject (Research and grounding), and survey the graph (Connecting the note), then produce the plan your skill defines — audience, scope/audit fields, the one-note-or-cluster decision (Scoping), exclusions, tech choices, planned connections, and a full hierarchical `##`/`###`/`####` Table of Contents following the document shape above.
+2. **Write.** Write the note(s) into the vault per CONVENTIONS (frontmatter, links, footnote citations, connections), following the planned Table of Contents.
+3. **Verify before reporting** (Verify before done).
+4. **Report the plan with the result** — audience, scope, shape, exclusions — so the user can redirect a note that went the wrong way.
+
+**Ask first only when** the subject or the audience cannot be resolved (Audience and domain).
 
 ## Verify before done
 

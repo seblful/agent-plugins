@@ -14,7 +14,7 @@ These routines run inside a **live Obsidian vault**, not a code repo, and reach 
 2. **The `obsidian` CLI must be installed.** It ships as the `obsidian-cli` skill from [`kepano/obsidian-skills`](https://github.com/kepano/obsidian-skills). Run `obsidian help` to confirm it's available and to see the authoritative command list.
 3. **Python 3.12+** must be on `PATH` for the deterministic [`scripts/`](skills/vault-conventions/scripts). They use the standard library only — nothing to `pip install`.
 
-Moves, renames, and deletes go through `obsidian move`, `obsidian rename`, and `obsidian delete` (trash, never `permanent`), so Obsidian updates links when the vault's *Automatically update internal links* setting is on — never `mv` or `rm`. Every routine that changes files first runs a safety preflight (a clean git tree or a checkpoint commit; otherwise a backup), presents its plan, and waits for approval — see [CONVENTIONS → Before changing anything](skills/vault-conventions/CONVENTIONS.md#before-changing-anything).
+Moves, renames, and deletes go through `obsidian move`, `obsidian rename`, and `obsidian delete` (trash, never `permanent`), so Obsidian updates links when the vault's *Automatically update internal links* setting is on — never `mv` or `rm`. Every routine that changes files first runs a safety preflight (a clean git tree or a checkpoint commit; otherwise a backup), then plans, applies, and reports what it changed in one turn — it stops to ask only when the preflight or an unclear request needs it — see [CONVENTIONS → Before changing anything](skills/vault-conventions/CONVENTIONS.md#before-changing-anything).
 
 ## Routines
 
@@ -23,19 +23,19 @@ Every routine is a skill that can be requested by name. Claude Code also exposes
 ### Skills
 
 - **vault-daily-format** — Normalize today's daily report: frontmatter, atomic tasks, self-explanatory completed items, titled links. Never changes substance or language.
-- **vault-inbox-ingest** — Empty the Inbox: merge each raw capture into the right note (or create one), relocate its images, wire into a MOC, trash the consumed capture — all after you approve the plan.
+- **vault-inbox-ingest** — Empty the Inbox: merge each raw capture into the right note (or create one), relocate its images, wire into a MOC, trash the consumed capture.
 - **vault-weekly-harvest** — Extract project-relevant knowledge from unprocessed weekly reports into project notes, marking each report harvested.
 - **vault-weekly-report** — Synthesize this week's daily reports grouped by project, store in `Weekly/`, and archive the dailies.
-- **vault-note-create** — Author a new source-of-truth reference note on a subject: plan scope and table of contents first, then on approval write a deep, modern engineering-handbook note.
-- **vault-note-rewrite** — Refactor and expand informal or fragmented notes into a source-of-truth reference note: audit and plan first, then on approval rewrite.
+- **vault-note-create** — Author a new source-of-truth reference note on a subject: plan scope and table of contents first, then write a deep, modern engineering-handbook note.
+- **vault-note-rewrite** — Refactor and expand informal or fragmented notes into a source-of-truth reference note: audit and plan first, then rewrite.
 - **vault-moc-create** — Build a Map of Content (MOC) for a domain — or restructure one — grouping its notes into sections of wikilinks. The canonical MOC routine the authoring and inbox skills defer to.
 
 ### Whole-vault audits
 
-- **vault-accuracy-review** — Verify every claim in every knowledge note (excluding logs, the Inbox, templates, and the archive), correct what you approve, and stamp each with a `reviewed` date.
+- **vault-accuracy-review** — Verify every claim in every knowledge note (excluding logs, the Inbox, templates, and the archive), correct what a source proves wrong, and stamp each with a `reviewed` date.
 - **vault-structural-scan** — Fix broken wikilinks, misplaced files, frontmatter errors, stale MOCs, plus dead weight (stubs, orphans, duplicates, empty notes).
 - **vault-wikilink-sprint** — Add inline prose wikilinks between conceptually related notes, starting at the most isolated hub notes.
-- **vault-cleanup** — Mechanical file-level hygiene: rename image attachments to the naming convention and rewrite their links, convert stray markdown links to wikilinks, report orphan/broken attachments, and prune empty folders. The file-level counterpart to `vault-structural-scan`; it plans before every apply and flags deletions rather than making them.
+- **vault-cleanup** — Mechanical file-level hygiene: rename image attachments to the naming convention and rewrite their links, convert stray markdown links to wikilinks, report orphan/broken attachments, and prune empty folders. The file-level counterpart to `vault-structural-scan`; it plans before every apply, stops only when the plan looks wrong in kind or scale, and flags deletions rather than making them.
 
 ### Agent
 

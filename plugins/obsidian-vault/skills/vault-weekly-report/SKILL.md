@@ -1,12 +1,12 @@
 ---
 name: vault-weekly-report
-description: "Write this week's report in an Obsidian vault from its daily notes — catch up any unreported earlier week, draft the report grouped by project, then on approval save it to Weekly/, archive the dailies, and run the year sweep. Use when the user asks for a weekly report, weekly summary, or week review. Not for formatting one daily note (vault-daily-format) or moving weekly knowledge into project notes (vault-weekly-harvest)."
+description: "Write this week's report in an Obsidian vault from its daily notes — catch up any unreported earlier week, draft the report grouped by project, save it to Weekly/, archive the dailies, and run the year sweep. Use when the user asks for a weekly report, weekly summary, or week review. Not for formatting one daily note (vault-daily-format) or moving weekly knowledge into project notes (vault-weekly-harvest)."
 allowed-tools: Read, Glob, Grep
 ---
 
 # Weekly Report Creation
 
-Read this week's daily reports — and any earlier week still unreported — draft a weekly report grouped by project, and on approval store it in `Weekly/` and archive the daily notes. Folder layout, the archive model, frontmatter, link, language, date, and script rules live in [CONVENTIONS.md](../vault-conventions/CONVENTIONS.md).
+Read this week's daily reports — and any earlier week still unreported — draft a weekly report grouped by project, store it in `Weekly/`, and archive the daily notes. Folder layout, the archive model, frontmatter, link, language, date, and script rules live in [CONVENTIONS.md](../vault-conventions/CONVENTIONS.md).
 
 ## Phase 0 — Safety preflight
 
@@ -16,10 +16,10 @@ Run the preflight in [CONVENTIONS → Before changing anything](../vault-convent
 
 Get the week's bounds and label deterministically: `python "<vault-conventions>/scripts/iso_week.py" --vault VAULT --daily-dir DAILY` (CONVENTIONS → Deterministic checks), where `DAILY` is the vault-relative daily folder (CONVENTIONS → Folder roles; omit `--daily-dir` to use the vault's configured daily-notes folder). It returns the ISO week label, every date Monday→today, and `unreported` — earlier weeks whose daily notes are still in the daily folder.
 
-**Never skip a week silently.** Daily notes leave the daily folder only when their week's report archives them, so every `unreported` entry is a week that was missed. List each one to the user, oldest first, before the current week, and offer:
+**Never skip a week silently.** Daily notes leave the daily folder only when their week's report archives them, so every `unreported` entry is a week that was missed. Catch each one up, oldest first, before the current week, and name it in the report:
 
-- `report_exists: false` → build that week's report: run Phases 2–5 for it, with its `label`, `iso_year`, and `iso_week`, from exactly its `notes`.
-- `report_exists: true` → the report was written but its dailies were never archived. Don't rebuild it; check the report's `## Sources`, and offer Phase 5's archive step for those notes.
+- `report_exists: false` → build that week's report: run Phases 2–4 for it, with its `label`, `iso_year`, and `iso_week`, from exactly its `notes`.
+- `report_exists: true` → the report was written but its dailies were never archived. Don't rebuild it; check the report's `## Sources`, and run Phase 4's archive step for those notes.
 
 Then find the current week's daily notes for the returned `dates`. If fewer than two exist, tell the user and ask whether to proceed.
 
@@ -89,11 +89,7 @@ Grouping rules:
 
 **Output:** the drafted report and the move plan.
 
-## Phase 4 — Stop and ask
-
-Present the draft and the plan and ask: *"Save this report and archive these notes? Reply 'Yes', or say what to change."* Change nothing until the user answers.
-
-## Phase 5 — Apply
+## Phase 4 — Apply
 
 1. **Year sweep:** `python "<vault-conventions>/scripts/year_sweep.py" --vault VAULT --apply`. Reports it lists as `held` are still `harvested: false` — they stay in `Weekly/` until `vault-weekly-harvest` processes them.
 2. **Save the report** to `Weekly/W{nn}.md`, creating `Weekly/` if needed.
@@ -101,7 +97,7 @@ Present the draft and the plan and ask: *"Save this report and archive these not
 
 ## Report
 
-The report saved (path); which notes and attachments moved, and where; any reports the sweep archived or held.
+The report saved (path) and its full text; which notes and attachments moved, and where; earlier weeks caught up; any reports the sweep archived or held.
 
 ## Judgment
 

@@ -47,13 +47,13 @@ Translate the request into operations and modifiers — no more. "Tidy the attac
 
 Run the selected operations without `--apply` and read the JSON. Plan any one-off fix the user named (rename one file, move an attachment into a note's `attachments/`, fix a single link) as the exact `obsidian` command. **Output:** counts per operation; every file to be renamed, moved, or removed; links to be rewritten; everything skipped or refused, with its reason.
 
-### Phase 3 — Stop and ask
+### Phase 3 — Check the plan
 
-Present the plan and ask: *"Apply these changes? Reply 'Yes', or name the operations to apply."* Change nothing until the user answers. If the plan looks wrong in kind or scale — hundreds of unresolved links, renames touching files you expected to be frozen, folders you'd want to keep — say so and recommend against applying.
+**Stop and ask only when the plan looks wrong in kind or scale** — hundreds of unresolved links, renames touching files you expected to be frozen, folders you'd want to keep. Say what looks wrong, recommend against applying, and change nothing until the user answers. Otherwise go straight to Phase 4 — a plan that matches the request needs no second yes.
 
 ### Phase 4 — Apply
 
-Re-run with `--apply` for exactly the approved operations, then run the approved one-off `obsidian` commands. **Output:** the apply report.
+Re-run with `--apply` for exactly the planned operations, then run the planned one-off `obsidian` commands. **Output:** the apply report.
 
 ### Phase 5 — Judge the report-only findings
 

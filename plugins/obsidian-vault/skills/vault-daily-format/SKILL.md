@@ -30,15 +30,11 @@ Find `YYYY-MM-DD.md` matching today's date (CONVENTIONS → Today's date) in the
 4. **Make status unambiguous.** It must be clear which planned items were done and which came up during the day. Use the task markers consistently.
 5. **Fix links and headings** per CONVENTIONS — bare URLs → titled links, vault references → wikilinks, no body H1.
 
-**Output:** each proposed edit as before → after.
+**Output:** each planned edit as before → after.
 
-## Phase 3 — Stop and ask
+## Phase 3 — Apply
 
-Present the edits and ask: *"Apply these edits to today's note? Reply 'Yes', or name the ones to apply."* Change nothing until the user answers.
-
-## Phase 4 — Apply
-
-Apply the approved edits and set `modified` to today (CONVENTIONS → Frontmatter).
+Apply the planned edits and set `modified` to today (CONVENTIONS → Frontmatter).
 
 ## Report
 

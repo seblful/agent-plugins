@@ -1,6 +1,6 @@
 ---
 name: vault-weekly-harvest
-description: "Lift lasting project knowledge — decisions, technical findings, lessons, scope changes, risks — out of unharvested weekly reports in an Obsidian vault and, on approval, merge it into the right project notes and mark each report harvested. Use when the user asks to harvest, process, or extract knowledge from weekly reports. Not for writing the weekly report (vault-weekly-report) or filing Inbox captures (vault-inbox-ingest)."
+description: "Lift lasting project knowledge — decisions, technical findings, lessons, scope changes, risks — out of unharvested weekly reports in an Obsidian vault, merge it into the right project notes, and mark each report harvested. Use when the user asks to harvest, process, or extract knowledge from weekly reports. Not for writing the weekly report (vault-weekly-report) or filing Inbox captures (vault-inbox-ingest)."
 allowed-tools: Read, Glob, Grep
 ---
 
@@ -35,23 +35,19 @@ Extract only items with lasting value — skip routine entries.
 
 **Output:** every item to extract, its source report, and its destination note and section; project notes to create; reports to mark harvested.
 
-## Phase 4 — Stop and ask
-
-Present the plan and ask: *"Write these items and mark the reports harvested? Reply 'Yes', or name what to change."* Change nothing until the user answers.
-
-## Phase 5 — Write to project notes
+## Phase 4 — Write to project notes
 
 1. Find the right project note; if none exists for a referenced project, create a minimal one (CONVENTIONS → Creating notes).
 2. Write each item into the section it belongs to per CONVENTIONS → Merging knowledge into a note (standalone fact, no reference to the source report, source's language, no duplication, `modified` bumped).
 3. Don't add wikilinks back to the weekly report.
 
-## Phase 6 — Mark each report processed
+## Phase 5 — Mark each report processed
 
 After harvesting a report, set `harvested: true` in its frontmatter so it isn't processed again.
 
-## Phase 7 — Year sweep
+## Phase 6 — Year sweep
 
-Run the year sweep on `Weekly/`: `python "<vault-conventions>/scripts/year_sweep.py" --vault VAULT --apply` (CONVENTIONS → Deterministic checks, Folder roles and the archive model). Everything it sweeps is already `harvested: true`: the sweep holds back every report still `harvested: false` and lists it under `held`. A `held` report after Phase 6 is one you skipped — name it in the report.
+Run the year sweep on `Weekly/`: `python "<vault-conventions>/scripts/year_sweep.py" --vault VAULT --apply` (CONVENTIONS → Deterministic checks, Folder roles and the archive model). Everything it sweeps is already `harvested: true`: the sweep holds back every report still `harvested: false` and lists it under `held`. A `held` report after Phase 5 is one you skipped — name it in the report.
 
 ## Report
 
