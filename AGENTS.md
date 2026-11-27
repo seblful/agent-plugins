@@ -11,7 +11,7 @@ A coding assistant workflow repository for Claude Code, Codex, and OpenCode. Plu
 
 **Put workflow logic in a skill.** An agent must point to that skill without restating its procedure.
 
-**A skill reaches only its own directory or a sibling skill's** (`../<sibling>/…`, relative to its `SKILL.md`). Both install layouts keep a plugin's skills side by side, so these paths work in every assistant; `../../` and `$CLAUDE_PLUGIN_ROOT` do not. A file several skills share becomes its own reference skill — `vault-conventions` holds the vault conventions, authoring standard, and scripts.
+**A skill reaches only its own directory or a sibling skill's** (`../<sibling>/…`, relative to its `SKILL.md`). Both install layouts keep a plugin's skills side by side, so these paths work in every assistant; `../../` and `$CLAUDE_PLUGIN_ROOT` do not. A file several skills share becomes its own reference skill.
 
 Process and reference are paired: `code-sweep` ↔ `code-smells`, `refactor-interfaces` ↔ `codebase-design`, `docs-sweep` ↔ `writing-docs`. The workflow loads its reference skill by name — never copy it in.
 
@@ -22,7 +22,6 @@ Process and reference are paired: `code-sweep` ↔ `code-smells`, `refactor-inte
 - **Quote every `description`.** An unquoted value containing `: ` fails YAML parsing, and Claude then loads the component with every field but its name silently dropped.
 - The `description` is what makes a skill trigger. Write it as *when to use this*, name the triggers, and name what it is **not** for — it must contain the literal phrases `Use when` and `Not for`; CI checks.
 - **`allowed-tools` pre-approves, it does not restrict.** Whatever it lists runs without a prompt for the turn that invokes the skill. Never list unscoped `Bash` in a skill that changes files, runs commands with side effects, or files anything — scope it to read-only commands (`Bash(git status *)`) or leave it out, so the mutating step still prompts.
-- The `vault-conventions` skill holds `CONVENTIONS.md` and `AUTHORING.md` — read them before touching anything in `plugins/obsidian-vault/`.
 
 ## Voice
 

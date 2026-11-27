@@ -1,16 +1,15 @@
 # Seblful Coding Assistant Workflows
 
-A curated collection of workflows for Claude Code, Codex, and OpenCode, grouped by **what they act on**: code in one language, any codebase, Obsidian notes, the conversation itself, and project work across repositories. Claude Code and Codex install it as a plugin marketplace; OpenCode uses the skill directories directly.
+A curated collection of workflows for Claude Code, Codex, and OpenCode, grouped by **what they act on**: code in one language, any codebase, the conversation itself, and project work across repositories. Claude Code and Codex install it as a plugin marketplace; OpenCode uses the skill directories directly.
 
 > **⚠️ Important:** Make sure you trust a plugin before installing, updating, or using it. Anthropic does not control what MCP servers, files, or other software are included in plugins and cannot verify that they will work as intended or that they won't change. See each plugin's source for more information.
 
 ## Structure
 
-Five plugins, grouped by their target:
+Four plugins, grouped by their target:
 
 - **`/plugins/languages`** — acts on code in one language: Python and TypeScript practice, testing included, plus reproducible Jupyter notebooks — each the language layer over `code`'s language-agnostic skills
 - **`/plugins/code`** — acts on any codebase, in any language: review, bug diagnosis, refactoring, architectural deepening, keeping a project in sync with the template it came from, and clearing out stale branches and worktrees
-- **`/plugins/obsidian-vault`** — acts on your notes: maintenance routines for Obsidian vaults
 - **`/plugins/lenses`** — acts on you and the conversation: code maps, terse mode, plan grilling, and a teaching workspace
 - **`/plugins/meta`** — acts across all your projects: capturing bugs and ideas to a central GitHub backlog
 
@@ -29,7 +28,6 @@ Then install plugins individually:
 ```
 /plugin install languages@agent-plugins
 /plugin install code@agent-plugins
-/plugin install obsidian-vault@agent-plugins
 /plugin install lenses@agent-plugins
 /plugin install meta@agent-plugins
 ```
@@ -44,7 +42,6 @@ Codex reads the same marketplace. Add it, then install plugins individually:
 codex plugin marketplace add seblful/agent-plugins
 codex plugin add languages@agent-plugins
 codex plugin add code@agent-plugins
-codex plugin add obsidian-vault@agent-plugins
 codex plugin add lenses@agent-plugins
 codex plugin add meta@agent-plugins
 ```
@@ -59,9 +56,9 @@ Every skill lives in `plugins/<plugin>/skills/<skill>/` and is a standard Agent 
 your-project/.agents/skills/code-sweep/SKILL.md
 ```
 
-Copy whole skill directories, and copy a plugin's skills together: a workflow reads its sibling reference skill (`code-sweep` reads `code-smells`; every `vault-*` skill reads `vault-conventions`). There is no marketplace, so re-copy to update. The layout is documented in [OpenCode's skills docs](https://opencode.ai/docs/skills); if a skill does not appear, restart OpenCode and check that `SKILL.md` is directly inside a named skill directory.
+Copy whole skill directories, and copy a plugin's skills together: a workflow reads its sibling reference skill (`code-sweep` reads `code-smells`). There is no marketplace, so re-copy to update. The layout is documented in [OpenCode's skills docs](https://opencode.ai/docs/skills); if a skill does not appear, restart OpenCode and check that `SKILL.md` is directly inside a named skill directory.
 
-Ask your assistant to use a workflow by its name, for example “use `code-sweep` on `src/`.” Skills can also be selected automatically when a request matches their descriptions. Claude Code exposes plugin skills as namespaced slash commands, such as `/code:code-sweep`. Some workflows require external tools named in their instructions, such as `gh`, Copier, or the Obsidian CLI. `refactor-interfaces` produces a local HTML report when the host cannot publish an Artifact.
+Ask your assistant to use a workflow by its name, for example “use `code-sweep` on `src/`.” Skills can also be selected automatically when a request matches their descriptions. Claude Code exposes plugin skills as namespaced slash commands, such as `/code:code-sweep`. Some workflows require external tools named in their instructions, such as `gh` or Copier. `refactor-interfaces` produces a local HTML report when the host cannot publish an Artifact.
 
 ## Plugins
 
@@ -102,23 +99,6 @@ Alongside the pair, one workflow changes the codebase's *baseline* rather than i
 And one workflow tidies the repository itself rather than its code:
 
 - **git-cleanup** (skill) — Clear out a repo's leftover branches and worktrees, or every repo in a folder. Inventories merged, squash-merged, PR-merged, and gone-upstream branches, plus missing, dirty, locked, and orphaned worktrees — `.claude/worktrees` folders included — and tiers each as safe, at risk, or kept, showing what an at-risk deletion would lose. Applies only the numbers you approve, in the order git requires (prune, remove worktrees, delete branches, and remote branches last and only when asked), records every deleted tip SHA so any branch can be restored, and never forces a failed step on its own.
-
-### obsidian-vault
-
-> Requires a **running Obsidian** instance, the **`obsidian` CLI** (built into Obsidian 1.12.7+ — [enable it in settings](https://obsidian.md/help/cli)), and **Python 3.12+** for the deterministic scripts (stdlib only). See the [plugin README](plugins/obsidian-vault/README.md).
-
-- **vault-daily-format** (skill) — Normalize today's daily report (frontmatter, atomic tasks, titled links).
-- **vault-inbox-ingest** (skill) — Empty the Inbox: merge each raw capture into the right note (or create one), relocate its images, wire into a MOC, trash the consumed capture.
-- **vault-weekly-harvest** (skill) — Extract project-relevant knowledge from weekly reports into project notes, marking each report harvested.
-- **vault-weekly-report** (skill) — Synthesize this week's daily reports grouped by project and archive the dailies.
-- **vault-note-create** (skill) — Author a new source-of-truth reference note from a subject: plan scope and table of contents, then write a deep, modern note.
-- **vault-note-rewrite** (skill) — Refactor and expand fragmented notes into a source-of-truth reference note: audit and plan, then rewrite.
-- **vault-moc-create** (skill) — Build or restructure a Map of Content (MOC) for a domain; the canonical hub-building routine the other skills defer to.
-- **vault-accuracy-review** (skill) — Verify every claim in every knowledge note (excluding logs, the Inbox, templates, and the archive), correct what a source proves wrong, and stamp reviewed dates.
-- **vault-structural-scan** (skill) — Fix broken wikilinks, misplaced files, frontmatter errors, stale MOCs, plus dead weight (stubs, orphans, duplicates, empty notes).
-- **vault-wikilink-sprint** (skill) — Add inline wikilinks between conceptually related notes, starting at hub notes.
-- **vault-cleanup** (skill; Claude agent) — Mechanical file hygiene: attachment renames, markdown-to-wikilink conversion, orphan attachments, empty folders.
-- **vault-conventions** (reference skill) — The conventions, authoring standard, and deterministic scripts every routine above reads.
 
 ### lenses
 
