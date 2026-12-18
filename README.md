@@ -6,12 +6,13 @@ A curated collection of workflows for Claude Code, Codex, and OpenCode, grouped 
 
 ## Structure
 
-Four plugins, grouped by their target:
+Five plugins, grouped by their target:
 
 - **`/plugins/languages`** — acts on code in one language: Python and TypeScript practice, testing included, plus reproducible Jupyter notebooks — each the language layer over `code`'s language-agnostic skills
 - **`/plugins/code`** — acts on any codebase, in any language: review, bug diagnosis, refactoring, architectural deepening, keeping a project in sync with the template it came from, and clearing out stale branches and worktrees
 - **`/plugins/lenses`** — acts on you and the conversation: code maps, terse mode, plan grilling, and a teaching workspace
 - **`/plugins/meta`** — acts across all your projects: capturing bugs and ideas to a central GitHub backlog
+- **`/plugins/agent-rows`** — acts on Claude Code itself: a mod that draws each subagent's row in the agent list (Claude Code only)
 
 ## Installation
 
@@ -30,6 +31,7 @@ Then install plugins individually:
 /plugin install code@agent-plugins
 /plugin install lenses@agent-plugins
 /plugin install meta@agent-plugins
+/plugin install agent-rows@agent-plugins
 ```
 
 Or browse them in `/plugin > Discover`.
@@ -46,7 +48,7 @@ codex plugin add lenses@agent-plugins
 codex plugin add meta@agent-plugins
 ```
 
-Pull new versions with `codex plugin marketplace upgrade`. The Claude subagents in `agents/` are not loaded; the skills they point to are.
+Pull new versions with `codex plugin marketplace upgrade`. The Claude subagents in `agents/` are not loaded; the skills they point to are. The `agent-rows` mod is Claude Code only.
 
 ### OpenCode
 
@@ -113,6 +115,12 @@ And one workflow tidies the repository itself rather than its code:
 
 - **issue** (skill) — Capture a bug, feature, enhancement, task, or idea from a session as a GitHub issue in your central backlog repo. Takes what to capture as an argument, or falls back to what the session just landed on. Classifies the item, checks for duplicates, uses only existing labels, and always drafts and confirms before filing — never files silently.
 
+### agent-rows
+
+> Claude Code only. Once it is installed, remove `subagentStatusLine` from your settings: the mod draws in place of that command's output, so the command would keep running for nothing.
+
+- **agent-rows** (mod) — Draws each subagent's and teammate's row in the agent list. In the terminal: status and name, what it is doing, then a context bar, elapsed time, estimated cost (`~$0.42`; a `?` marks a model Claude Code had no price for), a token sparkline (a flat yellow line means it is waiting on a tool or stuck), model and effort. The stats drop right to left and the label is cut until the row fits, with the stats lined up at the right edge. On the desktop and in VS Code it is one line with the label last; on a phone, the stats alone under the app's own row. `waiting` marks an agent held on its own background work, a plan's approval, or an agent it started. A row your settings hide stays hidden.
+
 ## Plugin Structure
 
 The plugins follow the standard Claude Code plugin layout, and every skill directory is also a portable Agent Skill. Claude agents point to skills; a skill reaches only its own directory or a sibling skill:
@@ -127,8 +135,12 @@ plugins/
     │       ├── SKILL.md
     │       ├── references/  # Files only this skill reads (optional)
     │       └── scripts/     # Helpers this skill runs (optional)
-    └── agents/              # Claude subagents pointing at a skill (optional)
-        └── <agent>.md
+    ├── agents/              # Claude subagents pointing at a skill (optional)
+    │   └── <agent>.md
+    ├── hooks/               # A Claude Code mod: hooks.json and its module (mod plugins only)
+    │   ├── hooks.json
+    │   └── register.tsx
+    └── tests/               # The mod's *.test.ts(x), run by `claude plugin test`
 ```
 
 ## Contributing

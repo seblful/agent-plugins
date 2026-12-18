@@ -4,3 +4,5 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .coverage
+# Written by Claude Code when it loads a mod from disk
+plugins/*/.claude-plugin/types/

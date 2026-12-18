@@ -2,14 +2,17 @@
 
 A coding assistant workflow repository for Claude Code, Codex, and OpenCode. Plugins live in `plugins/<name>/`, each with its own `.claude-plugin/plugin.json`; the Claude marketplace manifest is `.claude-plugin/marketplace.json`. Every workflow is an Agent Skill in `plugins/<name>/skills/<skill>/SKILL.md` — the one and only copy. Claude Code and Codex load it through the marketplace — Codex reads `.claude-plugin/marketplace.json` and each `.claude-plugin/plugin.json` as they are, so add no Codex manifest; OpenCode users copy a plugin's `skills/*` directories into `.agents/skills/`. There is no build step and no generated tree: **never commit a second copy of a skill or of a file it reads.**
 
-## What to write: skill or agent
+## What to write: skill, agent, or mod
 
 | Kind | When | Lives in |
 | --- | --- | --- |
 | **skill** | canonical workflow or reference knowledge, usable across assistants | `plugins/<plugin>/skills/<name>/SKILL.md` |
 | **agent** | Claude subagent entry point to a canonical skill | `plugins/<plugin>/agents/<name>.md` |
+| **mod** | Claude Code-only change to Claude Code itself — a hook on its events, a pane, a status line — with no workflow in it | `plugins/<mod>/hooks/register.ts(x)` |
 
 **Put workflow logic in a skill.** An agent must point to that skill without restating its procedure.
+
+**A mod is a plugin of its own.** Installing a plugin turns its hooks on in every session, so a mod packed into a skill plugin runs for everyone who only wanted the skills.
 
 **A skill reaches only its own directory or a sibling skill's** (`../<sibling>/…`, relative to its `SKILL.md`). Both install layouts keep a plugin's skills side by side, so these paths work in every assistant; `../../` and `$CLAUDE_PLUGIN_ROOT` do not. A file several skills share becomes its own reference skill.
 
@@ -19,6 +22,7 @@ Process and reference are paired: `code-sweep` ↔ `code-smells`, `refactor-inte
 
 - kebab-case directories; `SKILL.md` uppercase; a skill's name **is** its Claude slash name, namespaced by plugin.
 - **Skill** — `name`, `description`, plus Claude-specific `allowed-tools`, `argument-hint`, and `disable-model-invocation: true` (for a workflow that commits or runs third-party code, so only the user starts it) only when needed; the body must work without them. **Agent** (Claude-only) — `name`, `description`, optional `tools`; its body is one line, ``Read `${CLAUDE_PLUGIN_ROOT}/skills/<name>/SKILL.md` and follow it`` — a relative link does not resolve from the user's project, and agents never run outside Claude, so the variable is safe there.
+- **Mod** (Claude Code-only) — `.claude-plugin/plugin.json`, `hooks/hooks.json` naming one module under `modules`, the module `hooks/register.ts` (`.tsx` once it draws), its tests in `tests/*.test.ts(x)`, and a `tsconfig.json` of one line, `{ "extends": "./.claude-plugin/types/tsconfig.json" }`, so editors type-check it. Build it with Claude Code's `plugin-authoring` skill. The engine writes `.claude-plugin/types/` when it loads a mod from disk — never commit it.
 - **Quote every `description`.** An unquoted value containing `: ` fails YAML parsing, and Claude then loads the component with every field but its name silently dropped.
 - The `description` is what makes a skill trigger. Write it as *when to use this*, name the triggers, and name what it is **not** for — it must contain the literal phrases `Use when` and `Not for`; CI checks.
 - **`allowed-tools` pre-approves, it does not restrict.** Whatever it lists runs without a prompt for the turn that invokes the skill. Never list unscoped `Bash` in a skill that changes files, runs commands with side effects, or files anything — scope it to read-only commands (`Bash(git status *)`) or leave it out, so the mutating step still prompts.
@@ -48,7 +52,7 @@ Larger bumps happen **only when the user asks**: minor for a new skill, command,
 
 ## Keeping descriptions in sync
 
-Each plugin's description is written twice — `plugins/<name>/.claude-plugin/plugin.json` and that plugin's entry in `.claude-plugin/marketplace.json`. Change one, change the other. Adding or removing a skill or agent also means updating its bullet in `README.md`.
+Each plugin's description is written twice — `plugins/<name>/.claude-plugin/plugin.json` and that plugin's entry in `.claude-plugin/marketplace.json`. Change one, change the other. Adding or removing a skill, agent, or mod also means updating its bullet in `README.md`.
 
 ## Before you commit
 
@@ -59,6 +63,7 @@ uv run ruff check && uv run ruff format --check
 uv run pytest
 uv run python scripts/check_repo.py --base origin/main   # descriptions, links, README bullets, version bumps
 claude plugin validate --strict . && for p in plugins/*/; do claude plugin validate --strict "$p"; done
+for h in plugins/*/hooks/hooks.json; do [ -e "$h" ] || continue; claude plugin test "$(dirname "$(dirname "$h")")"; done   # mods
 ```
 
 **A script change ships with a test** in `tests/`, red before the fix and green after.

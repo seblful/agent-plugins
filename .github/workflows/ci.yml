@@ -7,7 +7,7 @@ on:
 
 env:
   # The validator is pinned so CI only changes when the repo does; bump it here.
-  CLAUDE_CODE_VERSION: 2.1.325
+  CLAUDE_CODE_VERSION: 2.1.352
 
 jobs:
   test:
@@ -51,6 +51,12 @@ jobs:
           npx -y "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION" plugin validate --strict .
           for plugin in plugins/*/; do
             npx -y "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION" plugin validate --strict "$plugin"
+          done
+      - name: Mod tests
+        run: |
+          for hooks in plugins/*/hooks/hooks.json; do
+            [ -e "$hooks" ] || continue
+            npx -y "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION" plugin test "$(dirname "$(dirname "$hooks")")"
           done
 
   tag:
