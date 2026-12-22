@@ -69,6 +69,31 @@ test('a short label is padded so the stats line up at the right edge', async ($,
   await ui.unmount()
 })
 
+test('a wide label is measured in cells, so the stats still end at the right edge', async ($, on) => {
+  mock.clock(on, { now: NOW })
+  const stats = '████░░ 60% 120k │ 1m35s │ ~$0.42 │ ▁▅█'
+  // 21 cells for the label: ten wide characters and the ellipsis
+  const cjk = await $.ui.mount(row('terminal', { label: '日本語のラベルを読む中です' }, 80))
+  expect((await cjk.find({ type: 'Text', text: ROW }))?.text).toBe(`● scout Explore │ 日本語のラベルを読む… │ ${stats}`)
+  await cjk.unmount()
+
+  // A joined emoji is one two-cell glyph
+  for (const emoji of ['🚀', '👩‍💻', '⚠️']) {
+    const ui = await $.ui.mount(row('terminal', { label: `${emoji} Ship it` }, 80))
+    expect((await ui.find({ type: 'Text', text: ROW }))?.text).toBe(
+      `● scout Explore │ ${emoji} Ship it${' '.repeat(11)} │ ${stats}`,
+    )
+    await ui.unmount()
+  }
+})
+
+test('a model id with a date and no minor version keeps the date out', async ($, on) => {
+  mock.clock(on, { now: NOW })
+  const ui = await $.ui.mount(row('terminal', { model: 'claude-sonnet-4-20250514' }))
+  expect((await ui.find({ type: 'Text', text: ROW }))?.text).toContain('│ sonnet 4 · high')
+  await ui.unmount()
+})
+
 test('a finished agent shows no clock or token line', async ($, on) => {
   mock.clock(on, { now: NOW })
   const ui = await $.ui.mount(row('terminal', { status: 'completed', taskStatus: 'completed' }))

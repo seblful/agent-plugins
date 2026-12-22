@@ -21,11 +21,11 @@ Process and reference are paired: `code-sweep` ↔ `code-smells`, `refactor-inte
 ## Layout and frontmatter
 
 - kebab-case directories; `SKILL.md` uppercase; a skill's name **is** its Claude slash name, namespaced by plugin.
-- **Skill** — `name`, `description`, plus Claude-specific `allowed-tools`, `argument-hint`, and `disable-model-invocation: true` (for a workflow that commits or runs third-party code, so only the user starts it) only when needed; the body must work without them. **Agent** (Claude-only) — `name`, `description`, optional `tools`; its body is one line, ``Read `${CLAUDE_PLUGIN_ROOT}/skills/<name>/SKILL.md` and follow it`` — a relative link does not resolve from the user's project, and agents never run outside Claude, so the variable is safe there.
+- **Skill** — `name`, `description`, plus Claude-specific `allowed-tools`, `argument-hint`, and `disable-model-invocation: true` (only the user starts it: for a workflow that commits or runs third-party code, or one nobody wants unasked — its description then costs no context) only when needed; the body must work without them. **Agent** (Claude-only) — `name`, `description`, optional `tools` or `disallowedTools`; its body is one line, ``Read `${CLAUDE_PLUGIN_ROOT}/skills/<name>/SKILL.md` and follow it`` — a relative link does not resolve from the user's project, and agents never run outside Claude, so the variable is safe there.
 - **Mod** (Claude Code-only) — `.claude-plugin/plugin.json`, `hooks/hooks.json` naming one module under `modules`, the module `hooks/register.ts` (`.tsx` once it draws), its tests in `tests/*.test.ts(x)`, and a `tsconfig.json` of one line, `{ "extends": "./.claude-plugin/types/tsconfig.json" }`, so editors type-check it. Build it with Claude Code's `plugin-authoring` skill. The engine writes `.claude-plugin/types/` when it loads a mod from disk — never commit it.
 - **Quote every `description`.** An unquoted value containing `: ` fails YAML parsing, and Claude then loads the component with every field but its name silently dropped.
 - The `description` is what makes a skill trigger. Write it as *when to use this*, name the triggers, and name what it is **not** for — it must contain the literal phrases `Use when` and `Not for`; CI checks.
-- **`allowed-tools` pre-approves, it does not restrict.** Whatever it lists runs without a prompt for the turn that invokes the skill. Never list unscoped `Bash` in a skill that changes files, runs commands with side effects, or files anything — scope it to read-only commands (`Bash(git status *)`) or leave it out, so the mutating step still prompts.
+- **`allowed-tools` pre-approves, it does not restrict.** Whatever it lists runs without a prompt for the turn that invokes the skill. Never list unscoped `Bash`, nor `Write` or `Edit` in a skill Claude can start itself — scope `Bash` to read-only commands (`Bash(git status *)`) or leave it out, so the mutating step still prompts; CI checks. A pattern matches the command as written: `Bash(git status *)` does not cover `git -C <repo> status`, and `Bash(git symbolic-ref *)` also covers its writing form.
 
 ## Voice
 
@@ -52,7 +52,9 @@ Larger bumps happen **only when the user asks**: minor for a new skill, command,
 
 ## Keeping descriptions in sync
 
-Each plugin's description is written twice — `plugins/<name>/.claude-plugin/plugin.json` and that plugin's entry in `.claude-plugin/marketplace.json`. Change one, change the other. Adding or removing a skill, agent, or mod also means updating its bullet in `README.md`.
+Each plugin's description is written twice — `plugins/<name>/.claude-plugin/plugin.json` and that plugin's entry in `.claude-plugin/marketplace.json`. Change one, change the other. Adding or removing a skill, agent, or mod also means updating its bullet in `README.md` — one line on what it does for the user, never a retelling of the skill.
+
+**Third-party text keeps its notice.** A skill copied or adapted from another repo is listed in its plugin's `THIRD_PARTY_NOTICES.md` with the license text; installs copy only the plugin's folder, so the root `LICENSE` does not cover it.
 
 ## Before you commit
 
@@ -67,3 +69,11 @@ for h in plugins/*/hooks/hooks.json; do [ -e "$h" ] || continue; claude plugin t
 ```
 
 **A script change ships with a test** in `tests/`, red before the fix and green after.
+
+**A changed description or workflow in `code` runs its evals** — `plugins/code/evals/`, one directory per case. They call the model on your account, so CI does not run them:
+
+```bash
+claude plugin eval plugins/code --scaffold --no-publish --threshold 0.6   # three runs per arm; --runs 1 while iterating
+```
+
+`--scaffold` runs each case's `scaffold.sh`, which copies its `fixture/` into the run's working directory. Cases use read-only tools: a `Bash` grant needs a sandbox native Windows does not have. Give each case one grader on the answer and one on the skill having fired, and check that a false positive stays suppressed. Prefer a `regex` grader: the judge model misreads long replies, so read the reply before you blame the skill.

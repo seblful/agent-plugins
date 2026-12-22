@@ -8,9 +8,9 @@ disable-model-invocation: true
 
 # Update From Template
 
-Bring a project back in line with the [Copier](https://copier.readthedocs.io/) template it was generated from. `copier update` does the mechanical three-way merge and stops at the first thing it cannot decide; **this command owns everything after that** — the conflict markers, the `.rej` hunks, and the gates that prove the result still works.
+Bring a project back in line with the [Copier](https://copier.readthedocs.io/) template it was generated from. `copier update` does the mechanical three-way merge and stops at the first thing it cannot decide; **this skill owns everything after that** — the conflict markers, the `.rej` hunks, and the gates that prove the result still works.
 
-`the user's request`, if given, is the template ref to move to (`v0.7.7`, `HEAD`). Omit it for the latest tag, which is what Copier picks by default.
+The user's request, if given, is the template ref to move to (`v0.7.7`, `HEAD`). Omit it for the latest tag, which is what Copier picks by default.
 
 **Nothing here is tied to one template, one language, or one toolchain.** The template URL comes from the project's own answers file, so this works on any Copier subproject; the gates come from the project's own build config; the conflict table is keyed by what a file *does*, not what it is called. Where a worked example is needed it uses a Python/`uv` project, because that is the stack with the most moving parts — read it as an illustration of the rule above it, never as the rule itself.
 
@@ -35,7 +35,7 @@ No answers file → **the project predates the template.** Go to Phase 5. Do not
 
 **The URL.** Expand a shorthand for git: `gh:owner/name` → `https://github.com/owner/name.git`, `gl:owner/name` → `https://gitlab.com/owner/name.git`. A git URL or local path is used as is.
 
-**The target.** `the user's request` names it, or take the newest release tag:
+**The target.** The user's request names it, or take the newest release tag:
 
 ```
 git ls-remote --tags --refs --sort=-v:refname <url>
@@ -94,7 +94,12 @@ uvx --with jinja2-time copier update --trust --defaults --skip-tasks --conflict 
 
 **Record the skipped tasks now:** `git -C <scratch>/template show <target>:copier.yml` (or `copier.yaml`), and note every `_tasks` entry, rendered with the project's answers.
 
-**Abort** at any point: `git reset --hard <recorded sha>` then `git clean -fd`.
+**Abort** — give the user these two commands to run, and say what they discard: every uncommitted change and every untracked file since the branch was cut. **Never run them yourself**: they cannot be undone, and a host that blocks them mid-abort leaves the project full of conflict markers.
+
+```
+git reset --hard <recorded sha>
+git clean -fd
+```
 
 ## Phase 2 — Resolve what Copier could not
 

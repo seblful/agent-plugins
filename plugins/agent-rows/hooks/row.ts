@@ -40,8 +40,32 @@ const EFFORT: Partial<Record<string, Omit<Run, 'text'>>> = {
   max: { color: 'magenta' },
 }
 
-const chars = (text: string): number => [...text].length
-const width = (runs: readonly Run[]): number => runs.reduce((n, run) => n + chars(run.text), 0)
+const JOINER = '\u{200d}'
+const EMOJI_STYLE = '\u{fe0f}' // draws the character before it as a two-cell emoji
+const ZERO_WIDTH = /^[\p{Mn}\p{Me}\p{Cf}\p{Emoji_Modifier}]$/u
+const FLAG_HALF = /^\p{Regional_Indicator}$/u // two of them make one two-cell flag
+const WIDE =
+  /^[\p{Emoji_Presentation}\u{1100}-\u{115f}\u{2e80}-\u{303e}\u{3041}-\u{a4cf}\u{ac00}-\u{d7a3}\u{f900}-\u{faff}\u{fe30}-\u{fe6f}\u{ff01}-\u{ff60}\u{ffe0}-\u{ffe6}\u{20000}-\u{3fffd}]$/u
+
+// Terminal cells, not characters: CJK and emoji take two, and a joined emoji
+// takes the two of its first part
+function cells(text: string): number {
+  let total = 0
+  let last = 0
+  let joined = false
+  for (const ch of text) {
+    if (ch === EMOJI_STYLE && last === 1) {
+      total += 1
+      last = 2
+    } else if (!joined && !ZERO_WIDTH.test(ch)) {
+      last = !FLAG_HALF.test(ch) && WIDE.test(ch) ? 2 : 1
+      total += last
+    }
+    joined = ch === JOINER
+  }
+  return total
+}
+const width = (runs: readonly Run[]): number => runs.reduce((n, run) => n + cells(run.text), 0)
 const join = (segments: readonly Segment[]): Run[] =>
   segments.filter(s => s.length > 0).flatMap((s, i) => (i ? [SEP, ...s] : [...s]))
 
@@ -61,15 +85,21 @@ export function elapsed(ms: number): string {
   return `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')}m`
 }
 
-// "claude-haiku-5-5-20261001" → "haiku 5.5"; anything else passes through
+// "claude-haiku-5-5-20261001" → "haiku 5.5", "claude-sonnet-4-20250514" →
+// "sonnet 4"; anything else passes through
 export function shortModel(id: string): string {
-  const m = /^claude-([a-z]+)-(\d+)-(\d+)/.exec(id)
-  return m ? `${m[1]} ${m[2]}.${m[3]}` : id
+  const m = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?!\d)/.exec(id)
+  return m ? `${m[1]} ${m[2]}${m[3] ? `.${m[3]}` : ''}` : id
 }
 
 function truncate(text: string, room: number): string {
-  const all = [...text]
-  return all.length <= room ? text : `${all.slice(0, Math.max(room - 1, 0)).join('')}…`
+  if (cells(text) <= room) return text
+  let kept = ''
+  for (const ch of text) {
+    if (cells(kept + ch) > room - 1) break
+    kept += ch
+  }
+  return `${kept}…`
 }
 
 const labelOf = (agent: AgentInfo): string => (agent.label || agent.description).replace(/\s+/g, ' ').trim()
@@ -168,7 +198,7 @@ function row(agent: AgentInfo, columns: number | undefined, now: number): Run[] 
   if (!columns) return join([...lead, label ? [{ text: label }] : [], ...stats.map(([s]) => s)])
 
   const leadWidth = width(join(lead))
-  const labelMin = Math.min(chars(label), LABEL_MIN)
+  const labelMin = Math.min(cells(label), LABEL_MIN)
   if (label) {
     const kept = fit(stats, columns - leadWidth - SEP_WIDTH - labelMin - SEP_WIDTH)
     const statsWidth = kept.length > 0 ? SEP_WIDTH + width(join(kept)) : 0
@@ -176,7 +206,7 @@ function row(agent: AgentInfo, columns: number | undefined, now: number): Run[] 
     if (room >= labelMin) {
       // Padded, so every row's stats end at the right edge, lined up
       const text = truncate(label, room)
-      const padded = kept.length > 0 ? text + ' '.repeat(room - chars(text)) : text
+      const padded = kept.length > 0 ? text + ' '.repeat(room - cells(text)) : text
       return join([...lead, [{ text: padded }], ...kept])
     }
   }

@@ -3,13 +3,14 @@ name: zoom-out
 description: "Step up one layer of abstraction from the current code and produce a map of the relevant modules and their callers, named in the project's own domain vocabulary. Use when the user is unfamiliar with an area and asks for the big picture, where something fits, or what calls it. Not for redesigning interfaces (codebase-design) or writing an architecture doc."
 argument-hint: "[file, symbol, or directory to zoom out from — omit to use the one in focus]"
 allowed-tools: Read, Glob, Grep, Agent
+disable-model-invocation: true
 ---
 
 Map the area around one piece of code so the user can navigate it. Read only — change nothing.
 
 ## 1. Pick the target
 
-`the user's request`, if given, names the file, symbol, or directory. Otherwise use the code the session is focused on, and name what you picked in the first line. Nothing in focus → ask.
+The user's request, if given, names the file, symbol, or directory. Otherwise use the code the session is focused on, and name what you picked in the first line. Nothing in focus → ask.
 
 ## 2. Bound the map
 

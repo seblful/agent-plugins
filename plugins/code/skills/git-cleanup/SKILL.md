@@ -2,20 +2,20 @@
 name: git-cleanup
 description: "Clear out a git repository's leftover branches and worktrees — inventory merged, squash-merged, and gone-upstream branches, stale, missing, and orphaned worktrees (agent worktrees included), tier each as safe or at risk, then remove only what you approve, recording every deleted tip so it can be restored. Use when the user asks to clean up, prune, or tidy branches or worktrees, or a repo or folder of repos has piled up feature branches, agent worktrees, or .claude/worktrees folders. Not for stashes, tags, or rewriting history, nor for reviewing what a branch contains (code-reviewer)."
 argument-hint: "[repo path, or a folder of repos — omit for the current repo; add 'remote' to also offer merged remote branches]"
-allowed-tools: Read, Glob, Bash(git for-each-ref *), Bash(git worktree list *), Bash(git status *), Bash(git log *), Bash(git rev-parse *), Bash(git symbolic-ref *), Bash(git merge-base *), Bash(git cherry *), Bash(git rev-list *), Bash(git remote), Bash(gh pr list *)
+allowed-tools: Read, Glob, Bash(git for-each-ref *), Bash(git worktree list *), Bash(git status *), Bash(git log *), Bash(git rev-parse *), Bash(git merge-base *), Bash(git cherry *), Bash(git rev-list *), Bash(git remote), Bash(gh pr list *)
 ---
 
 # Git Cleanup
 
 Remove the branches and worktrees a repository has outgrown — **inventory first, delete only on approval**.
 
-`the user's request` names a repo path, a folder holding several repos, or nothing (the current repo). A folder that is not itself a repo → find the repos in it, up to two folders down (`find <dir> -maxdepth 3 -name .git`; in PowerShell `Get-ChildItem <dir> -Depth 2 -Force -Filter .git`) and run Phase 0 in each; Phase 2 then presents one plan grouped by repo.
+The user's request names a repo path, a folder holding several repos, or nothing (the current repo). A folder that is not itself a repo → find the repos in it, up to two folders down (`find <dir> -maxdepth 3 -name .git`; in PowerShell `Get-ChildItem <dir> -Depth 2 -Force -Filter .git`) and run Phase 0 in each; Phase 2 then presents one plan grouped by repo.
 
 **Scope: local branches, worktrees, and worktree folders.** Remote branches only when the request says `remote`. Stashes, tags, and history are out of scope — name any stray stash in the report and touch nothing.
 
 ## Phase 0 — Inventory
 
-Run each step with `git -C <repo>`; never `cd` into a worktree that may be removed.
+In the current repo run each step as plain `git …`; add `-C <repo>` only for another repo or a worktree — in Claude Code the pre-approved commands match the plain form, so a `-C` form may prompt. Never `cd` into a worktree that may be removed.
 
 **1. Refresh.** `git fetch --prune <remote>` updates remote-tracking refs and marks deleted upstreams `[gone]`. It touches no local branch. Offline or no remote → skip, and say `[gone]` is stale.
 
@@ -23,7 +23,7 @@ Run each step with `git -C <repo>`; never `cd` into a worktree that may be remov
 
 | Source | Command |
 | --- | --- |
-| remote HEAD, cached | `git symbolic-ref --short refs/remotes/<remote>/HEAD` |
+| remote HEAD, cached | `git rev-parse --abbrev-ref <remote>/HEAD` — prints `<remote>/<name>`; a non-zero exit means it is not cached |
 | remote HEAD, live | `git ls-remote --symref <remote> HEAD` — the `ref: refs/heads/<name>` line |
 | no remote | whichever of `main`, `master` exists |
 

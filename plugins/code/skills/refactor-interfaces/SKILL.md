@@ -22,7 +22,7 @@ git log -n 200 --name-only --format= -- <source dirs> ':(exclude)*.json' ':(excl
 
 Look there first; widen only if changes are scattered.
 
-Walk that area following friction — with general-purpose subagents when the host has them, each briefed with the `codebase-design` glossary and the deletion test pasted in (skills you loaded do not reach them); otherwise yourself:
+Walk that area following friction — with general-purpose subagents when the host has them, each told to load the `codebase-design` skill itself (`code:codebase-design` in Claude Code), since skills you loaded do not reach them; paste its glossary and the deletion test only where subagents cannot load skills. No subagents → walk it yourself:
 
 - one concept bouncing between many small modules
 - shallow modules — interface nearly as complex as the implementation

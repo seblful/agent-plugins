@@ -3,11 +3,12 @@ name: teach
 description: "Run a stateful, multi-session teaching workspace — ground every lesson in a mission, gather high-trust resources, and build storage strength through interactive HTML lessons, a glossary, and learning records. Use when the user wants an ongoing course on a topic: \"teach me X over time\", \"start a learning workspace\", or continuing one. Not for one-off explanations, code walkthroughs (zoom-out), or a single question answered in chat."
 argument-hint: "[what you want to learn — omit to continue the workspace's existing mission]"
 allowed-tools: Read, Glob, Grep, WebSearch, WebFetch
+disable-model-invocation: true
 ---
 
 # Teach
 
-`the user's request`, if given, is the topic or the specific thing to learn this session. If it is empty, continue the workspace's existing mission.
+The user's request, if given, is the topic or the specific thing to learn this session. If it is empty, continue the workspace's existing mission.
 
 The user intends to learn the topic over multiple sessions. The state of their learning lives in files in a **teaching workspace** directory, and every session follows the phases below.
 

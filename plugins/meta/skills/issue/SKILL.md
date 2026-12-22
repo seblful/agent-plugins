@@ -2,7 +2,7 @@
 name: issue
 description: "Capture a bug, feature, enhancement, task, or idea as a GitHub issue in the backlog repo set by ISSUES_REPO or CLAUDE_ISSUES_REPO; checks duplicates and confirms the draft before filing. Use when the user says file, log, track, or capture this, or add it to the backlog — and offer it, unasked, right after a skill, hook, command, or agent misbehaved. Not for the current repo's own issue tracker unless it is the backlog."
 argument-hint: "[what to capture — omit to use what just happened in this session]"
-allowed-tools: Read, Write, Grep, Bash(gh auth status *), Bash(gh repo view *), Bash(gh issue list *), Bash(gh search issues *), Bash(gh label list *)
+allowed-tools: Read, Grep, Bash(gh auth status *), Bash(gh repo view *), Bash(gh issue list *), Bash(gh search issues *), Bash(gh label list *)
 ---
 
 # File Issue
@@ -11,7 +11,7 @@ Capture a **bug, feature request, enhancement, task, or idea** as a GitHub issue
 
 The user's request, if specific, is what to capture. Otherwise capture what the conversation was just about — the failure you observed, the idea the user floated — and name what you picked before drafting. If nothing in the session is capturable, ask rather than inventing an item.
 
-**Core rule — draft, then confirm.** Filing or commenting is outward-facing. Always show the full draft and get an explicit "yes" before running `gh issue create` — including when you reached this command by offering it yourself. Never file silently.
+**Core rule — draft, then confirm.** Filing or commenting is outward-facing. Always show the full draft and get an explicit "yes" before running `gh issue create` — including when you reached this skill by offering it yourself. Never file silently.
 
 ## Prerequisites
 
@@ -42,7 +42,7 @@ Pass `--repo <owner/name>` to **every** `gh` command below, so the working direc
 ## What gets captured
 
 - **What the user points at** — whatever the user's request names, or the thing the conversation just landed on.
-- **A misbehaving plugin or system** — a skill, command, agent, or hook that triggered when it should not, did the wrong thing, or failed, even while working in an unrelated project. This is the case most likely to evaporate unrecorded, so capture the failure while the evidence is still in the session: the exact error, the trigger, what you expected instead. If you noticed such a failure and the user has not asked yet, offer — *"Want me to file that as an issue?"* — and run this command on agreement.
+- **A misbehaving plugin or system** — a skill, command, agent, or hook that triggered when it should not, did the wrong thing, or failed, even while working in an unrelated project. This is the case most likely to evaporate unrecorded, so capture the failure while the evidence is still in the session: the exact error, the trigger, what you expected instead. If you noticed such a failure and the user has not asked yet, offer — *"Want me to file that as an issue?"* — and run this skill on agreement.
 
 ## Steps
 

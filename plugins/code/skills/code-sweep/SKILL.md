@@ -9,7 +9,7 @@ allowed-tools: Read, Glob, Grep, Agent, Skill, Bash(git status *), Bash(git log 
 
 Find what is wrong with code that already works, then fix it — **audit first, apply only on approval**.
 
-Sweep the whole codebase. `the user's request` narrows it to a subtree; the process is the same.
+Sweep the whole codebase. The user's request may narrow it to a subtree; the process is the same.
 
 ## Scope: implementations, not interfaces
 
@@ -48,12 +48,14 @@ Run three general-purpose subagents **in parallel**, one per `code-smells` lens:
 2. **Bad practices & idiom** — code that works but misleads, or fights the language and stack.
 3. **Duplication, dead weight & complexity** — code that should not exist, or costs too much to read.
 
-**A subagent sees only its brief** — skills you loaded do not reach it. Put in each brief:
+**A subagent starts without the skills you loaded.** Put in each brief:
 
 - the scope and exclusions from Phase 0, and the project conventions that bear on the lens;
-- the lens's **Signals and its Not a finding list**, pasted verbatim from `code-smells`;
-- the matching traps and *Not a finding* entries, pasted verbatim from each loaded language skill;
+- the order to **load the `code-smells` skill itself**, by the name your host lists it under (`code:code-smells` in Claude Code), and work from its own lens's section — the Signals and the *Not a finding* list;
+- the same for each language skill you loaded;
 - for the correctness lens, the security hazards listed under Scope above.
+
+**Name the catalogs, never paste them** — retyping them into three briefs costs thousands of output tokens and drops entries. Paste a section only where the host's subagents cannot load skills.
 
 Ask each to return per finding: `file:line`, the **quoted code**, the catalog signal, the **concrete consequence**, and every affected call site. **No style preferences, no "consider maybe", no finding it did not read the code for.**
 

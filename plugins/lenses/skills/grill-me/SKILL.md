@@ -3,11 +3,12 @@ name: grill-me
 description: "Interview the user one question at a time about a plan or design until reaching shared understanding, walking each branch of the decision tree, and end with a decision table. Use when the user asks to be grilled, to stress-test a plan, or to poke holes in a design before building it. Not for reviewing code already written (code-reviewer) or open-ended brainstorming."
 argument-hint: "[the plan or design to grill — omit to use what the session just landed on]"
 allowed-tools: Read, Glob, Grep
+disable-model-invocation: true
 ---
 
 Interview the user relentlessly about every aspect of this plan until you reach a shared understanding. Walk down each branch of the design tree, resolving dependencies between decisions one-by-one.
 
-`the user's request`, if given, is the plan to grill. If it is empty, grill whatever plan or design the session just landed on — name what you picked before the first question.
+The user's request, if given, is the plan to grill. If it is empty, grill whatever plan or design the session just landed on — name what you picked before the first question.
 
 ## 1. Interview
 

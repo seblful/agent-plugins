@@ -9,7 +9,7 @@ allowed-tools: Read, Glob, Grep, Agent, Skill, Bash(git status *), Bash(git log 
 
 Make a project's docs short, focused, and worth reading — **plan first, apply only on approval**.
 
-Sweep every markdown doc a human reads. `the user's request` narrows it to a file or subtree; the process is the same.
+Sweep every markdown doc a human reads. The user's request may narrow it to a file or subtree; the process is the same.
 
 **The first plan is the drastic one: it deletes everything the repo already says.** A plan the user must ask to cut further has failed. Sweep conservatively — keep prose describing behaviour, cut the rest — only when the user asks for it, and say so in the plan.
 
@@ -25,7 +25,7 @@ For each doc write one line: **its reader and the question it answers.** A doc y
 
 ## Phase 1 — Give each doc a verdict
 
-Read every doc in full yourself. Past ~15 docs, fan out to general-purpose subagents when the host has them, **by group of docs, never by concern** — duplication across docs is invisible to an agent that sees one file. A subagent sees only its brief: paste in the inventory lines for its group and the `writing-docs` Laws, Derivable or not, Cut, and Do not cut sections verbatim.
+Read every doc in full yourself. Past ~15 docs, fan out to general-purpose subagents when the host has them, **by group of docs, never by concern** — duplication across docs is invisible to an agent that sees one file. A subagent starts without the skills you loaded: give it the inventory lines for its group and the order to load the `writing-docs` skill itself (`code:writing-docs` in Claude Code). Paste that skill's Laws, Derivable or not, Cut, and Do not cut sections only where the host's subagents cannot load skills.
 
 **Test every fact first** against `writing-docs` Derivable or not, and grep for each one you mark derivable — name the file that states it. Not found: keep it, or flag it.
 

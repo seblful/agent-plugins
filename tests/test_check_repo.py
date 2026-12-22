@@ -168,6 +168,58 @@ def test_pointer_to_a_missing_skill_is_reported(repo: Path) -> None:
     ]
 
 
+def test_pointer_to_a_missing_single_word_skill_is_reported(repo: Path) -> None:
+    desc = (
+        "Does a thing (types, errors). Use when asked. "
+        "Not for one diff (alpha, /simplify) or old work (gone)."
+    )
+    write(repo / "plugins/demo/skills/beta/SKILL.md", skill_md("beta", desc))
+    assert check_repo.check_components(repo) == [
+        "plugins/demo/skills/beta/SKILL.md: description points at unknown skill 'gone'"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("frontmatter", "reported"),
+    [
+        ("allowed-tools: Read, Bash", ["Bash"]),
+        ("allowed-tools: Read, Bash(*)", ["Bash"]),
+        ("allowed-tools: Read Write Edit", ["Write", "Edit"]),
+        ("allowed-tools: Read, Write\ndisable-model-invocation: true", []),
+        ("allowed-tools: Bash\ndisable-model-invocation: true", ["Bash"]),
+        ("allowed-tools: Read, Bash(git status *), Bash(git remote)", []),
+    ],
+    ids=[
+        "bash",
+        "bash-wildcard",
+        "write-and-edit",
+        "write-when-only-the-user-starts-it",
+        "bash-when-only-the-user-starts-it",
+        "scoped-bash",
+    ],
+)
+def test_unscoped_mutating_tools_are_reported(
+    repo: Path, frontmatter: str, reported: list[str]
+) -> None:
+    write(
+        repo / "plugins/demo/skills/beta/SKILL.md",
+        f'---\nname: beta\ndescription: "{GOOD_DESC}"\n{frontmatter}\n---\n',
+    )
+    assert check_repo.check_components(repo) == [
+        f"plugins/demo/skills/beta/SKILL.md: allowed-tools pre-approves unscoped {tool}"
+        for tool in reported
+    ]
+
+
+def test_mod_must_have_a_readme_bullet(repo: Path) -> None:
+    write(repo / "plugins/demo/hooks/hooks.json", '{"modules": ["./register.ts"]}')
+    assert check_repo.check_mods(repo) == [
+        "plugins/demo: no **demo** bullet in README.md"
+    ]
+    write(repo / "README.md", "- **demo** (mod)\n")
+    assert check_repo.check_mods(repo) == []
+
+
 def test_version_must_not_go_backwards(repo: Path) -> None:
     git(repo, "init", "-q")
     git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "add", ".")

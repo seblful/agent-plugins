@@ -1,6 +1,6 @@
 {
   "name": "agent-rows",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A Claude Code mod that draws each subagent's and teammate's row in the agent list — status and name, what it is doing, then context used, elapsed time, estimated cost, token activity, model and effort. Fitted to the terminal's width, one line on the desktop and in VS Code, and the stats alone under a phone app's own row. Replaces a `subagentStatusLine` command. Claude Code only.",
   "author": {
     "name": "Aliaksei Chymba",

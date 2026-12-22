@@ -6,3 +6,5 @@ __pycache__/
 .coverage
 # Written by Claude Code when it loads a mod from disk
 plugins/*/.claude-plugin/types/
+# Written by `claude plugin eval`
+plugins/*/evals/results/

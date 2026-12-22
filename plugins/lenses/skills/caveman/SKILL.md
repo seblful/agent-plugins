@@ -1,6 +1,7 @@
 ---
 name: caveman
 description: "Ultra-compressed caveman mode for chat replies — strips articles, filler, pleasantries, and hedging while keeping full technical accuracy, until \"stop caveman\" or \"normal mode\". Use when the user explicitly asks for caveman mode, or explicitly asks for terse, token-saving replies for the rest of the session — never on your own initiative. Not for a one-off \"be brief\", and not for text written to files, commits, or PR and issue bodies."
+disable-model-invocation: true
 ---
 
 Activate caveman mode. Stay active for every response until user says "stop caveman" or "normal mode".

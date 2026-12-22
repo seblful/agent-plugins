@@ -13,10 +13,18 @@ SKIP_LINK_PREFIXES = ("http://", "https://", "mailto:", "#")
 REQUIRED_PHRASES = ("Use when", "Not for")
 PAREN_RE = re.compile(r"\(([^)]*)\)")
 POINTER_RE = re.compile(r"/?([a-z]+(?:-[a-z]+)+)")
+WORD_POINTER_RE = re.compile(r"/?([a-z]+)")
+TOOL_RE = re.compile(r"([A-Za-z]\w*)(\([^)]*\))?")
 # Names a description may point at that live outside this repo: host commands
 # and other marketplaces' skills.
 EXTERNAL_SKILLS = frozenset(
-    {"code-review", "security-review", "claude-md-management", "code-simplifier"}
+    {
+        "code-review",
+        "simplify",
+        "security-review",
+        "claude-md-management",
+        "code-simplifier",
+    }
 )
 
 
@@ -76,6 +84,46 @@ def check_manifests(root: Path) -> list[str]:
     return errors
 
 
+def pointers(description: str) -> list[str]:
+    """Return the skill names a description points at in parentheses.
+
+    A hyphenated name is a pointer anywhere. A single word is one only after
+    "Not for", where every parenthesis names the skill to use instead.
+    """
+    names = [
+        name
+        for group in PAREN_RE.findall(description)
+        for name in POINTER_RE.findall(group)
+    ]
+    for group in PAREN_RE.findall(description.partition("Not for")[2]):
+        for item in group.split(","):
+            if match := WORD_POINTER_RE.fullmatch(item.strip()):
+                names.append(match[1])
+    return names
+
+
+def unscoped_tools(fields: dict[str, str]) -> list[str]:
+    """Return the `allowed-tools` entries that would run a mutating step unprompted."""
+    banned = {"Bash", "PowerShell"}
+    if fields.get("disable-model-invocation") != "true":
+        banned |= {"Write", "Edit"}
+    return [
+        tool
+        for tool, scope in TOOL_RE.findall(fields.get("allowed-tools", ""))
+        if tool in banned and scope in ("", "(*)")
+    ]
+
+
+def check_mods(root: Path) -> list[str]:
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    mods = sorted(p.parents[1] for p in root.glob("plugins/*/hooks/hooks.json"))
+    return [
+        f"{mod.relative_to(root).as_posix()}: no **{mod.name}** bullet in README.md"
+        for mod in mods
+        if f"**{mod.name}**" not in readme
+    ]
+
+
 def check_components(root: Path) -> list[str]:
     errors = []
     readme = (root / "README.md").read_text(encoding="utf-8")
@@ -94,12 +142,11 @@ def check_components(root: Path) -> list[str]:
         for phrase in REQUIRED_PHRASES:
             if phrase not in description:
                 errors.append(f"{rel}: description lacks {phrase!r}")
-        for group in PAREN_RE.findall(description):
-            for pointer in POINTER_RE.findall(group):
-                if pointer not in known and pointer not in EXTERNAL_SKILLS:
-                    errors.append(
-                        f"{rel}: description points at unknown skill {pointer!r}"
-                    )
+        for pointer in pointers(description):
+            if pointer not in known and pointer not in EXTERNAL_SKILLS:
+                errors.append(f"{rel}: description points at unknown skill {pointer!r}")
+        for tool in unscoped_tools(fields):
+            errors.append(f"{rel}: allowed-tools pre-approves unscoped {tool}")
         if f"**{expected}**" not in readme:
             errors.append(f"{rel}: no **{expected}** bullet in README.md")
         plugin_readme = root / "plugins" / path.relative_to(root).parts[1] / "README.md"
@@ -208,6 +255,7 @@ def main(argv: list[str] | None = None) -> int:
     errors = (
         check_manifests(args.root)
         + check_components(args.root)
+        + check_mods(args.root)
         + check_links(args.root)
     )
     if args.base:
