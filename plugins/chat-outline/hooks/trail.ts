@@ -1,9 +1,11 @@
-import type { OnScreen, SessionMessage } from 'claude-code'
+import type { OnScreen } from 'claude-code'
 
 import type { Dot, Span } from '../types'
 import { isCutAbove, isCutBelow } from './cut'
+import type { History, Message } from './history'
 
 const MAX_TEXT = 200 // characters; a label cuts to its own width
+const STRIDE = 40 // rows: those further off are seldom still drawn
 
 // A skill's command leads with its message; `/compact` and its like with their name
 const SKILL_COMMAND = /^<command-message>.*?<command-name>(.*?)<\/command-name>(?:\s*<command-args>(.*?)<\/command-args>)?/s
@@ -11,7 +13,7 @@ const SKILL_COMMAND = /^<command-message>.*?<command-name>(.*?)<\/command-name>(
 const HARNESS_ROW = /^(<[a-z]+(-[a-z]+)+[\s>]|\[Request interrupted|This session is being continued from a previous conversation)/
 const PASTE_TAG = /<\/?pasted_content\b[^>]*>/g
 
-function promptText(row: Pick<SessionMessage, 'role' | 'text' | 'toolResults'>): string {
+function promptText(row: Omit<Message, 'uuid'>): string {
   if (row.role !== 'user' || row.toolResults?.length) return ''
   const text = row.text.trim().replace(SKILL_COMMAND, '$1 $2')
   if (HARNESS_ROW.test(text)) return ''
@@ -30,7 +32,8 @@ export class Trail {
   visited = '' // the prompt last jumped to: a click on its dot goes on to the answer
   private texts: string[] = [] // each prompt whole, in lower case, to search in
   private rows: string[] = []
-  private messages: readonly SessionMessage[] = []
+  private listed: readonly Message[] = []
+  private older: readonly Message[] = [] // from before the first one listed
   // Prompts sent while Claude worked, which the message list leaves out, each with
   // the message it came after
   private late = new Map<string, { text: string; after: string }>()
@@ -38,31 +41,56 @@ export class Trail {
   private seen = new Map<string, OnScreen | null>() // the latest reported last, null for hidden
   private last: Span | null = null
 
-  load(messages: readonly SessionMessage[]): void {
-    this.messages = messages.filter(message => message.uuid)
-    for (const { uuid } of this.messages) this.late.delete(uuid ?? '')
+  load(messages: readonly Message[]): void {
+    this.listed = messages.filter(message => message.uuid)
+    for (const { uuid } of this.listed) this.late.delete(uuid ?? '')
+    this.build()
+  }
+
+  /** Adds what the message list leaves out of the chat. */
+  recall(history: History): void {
+    const listed = new Set(this.listed.map(({ uuid }) => uuid))
+    const older: Message[] = []
+    let after = ''
+    for (const message of history.chat(this.listed)) {
+      const { uuid = '' } = message
+      const text = promptText(message)
+      if (listed.has(uuid)) after = uuid
+      else if (!after) older.push(message)
+      else if (text) this.late.set(uuid, { text, after })
+    }
+    this.older = older
+    this.build()
+  }
+
+  private build(): void {
     this.dots = []
     this.texts = []
     this.rows = []
     this.places.clear()
+    for (const message of this.older) this.addMessage(message)
     this.addLate('')
-    for (const message of this.messages) {
-      const id = message.uuid ?? ''
-      const text = promptText(message)
-      const dot = this.dots.at(-1)
-      if (dot && message.role === 'assistant' && message.text.trim()) {
-        dot.answer = id
-        dot.reply = opening(message.text)
-      }
-      this.add(id, text)
-      this.addLate(id)
+    for (const message of this.listed) {
+      this.addMessage(message)
+      this.addLate(message.uuid ?? '')
     }
   }
 
-  /** Forgets what is on screen, and gives up the placed prompts: another conversation may not hold them. */
+  private addMessage(message: Message): void {
+    const id = message.uuid ?? ''
+    const dot = this.dots.at(-1)
+    if (dot && message.role === 'assistant' && message.text.trim()) {
+      dot.answer = id
+      dot.reply = opening(message.text)
+    }
+    this.add(id, promptText(message))
+  }
+
+  /** Forgets what is on screen and what was added, and gives up the placed prompts: another conversation may not hold them. */
   clear(): Map<string, string> {
     const released = new Map([...this.late].map(([id, { text }]) => [id, text]))
     this.late.clear()
+    this.older = []
     this.seen.clear()
     this.last = null
     this.visited = ''
@@ -71,11 +99,11 @@ export class Trail {
 
   /** Adds a prompt the message list leaves out, ahead of the message `next`, '' for the end. */
   place(id: string, text: string, next: string): boolean {
-    const at = next ? this.messages.findIndex(message => message.uuid === next) : this.messages.length
+    const at = next ? this.listed.findIndex(message => message.uuid === next) : this.listed.length
     const prompt = promptText({ role: 'user', text })
     if (at === -1 || !prompt) return false
-    this.late.set(id, { text: prompt, after: this.messages[at - 1]?.uuid ?? '' })
-    this.load(this.messages)
+    this.late.set(id, { text: prompt, after: this.listed[at - 1]?.uuid ?? '' })
+    this.build()
     return true
   }
 
@@ -96,6 +124,32 @@ export class Trail {
 
   has(rowId: string): boolean {
     return this.places.has(rowId)
+  }
+
+  /** The rows a way to this older one can set out from, the closest first: the topmost on screen, and all that are listed. */
+  startsTo(rowId: string): string[] {
+    const latest = this.latest()
+    const top = latest === undefined ? undefined : this.rows[this.edge(latest, -1)]
+    const starts = this.listed.map(({ uuid = '' }) => uuid)
+    if (top) starts.push(top)
+    const distance = (id: string) => Math.abs(this.rowOf(id) - this.rowOf(rowId))
+    return starts.sort((a, b) => distance(a) - distance(b))
+  }
+
+  /** The next few of these rows on the way from one to the other, the furthest first. */
+  ahead(rowIds: ReadonlySet<string>, from: string, to: string): string[] {
+    const start = this.rowOf(from)
+    const end = this.rowOf(to)
+    const between = start < end ? this.rows.slice(start + 1, end + 1) : this.rows.slice(end, start).reverse()
+    return between.filter(id => rowIds.has(id)).slice(0, STRIDE).reverse()
+  }
+
+  isAbove(rowId: string, other: string): boolean {
+    return this.rowOf(rowId) < this.rowOf(other)
+  }
+
+  private rowOf(id: string): number {
+    return this.places.get(id)?.row ?? 0
   }
 
   /** The dots whose prompt holds the text, in any case; all of them for ''. */
@@ -134,7 +188,7 @@ export class Trail {
   top(): string | undefined {
     const latest = this.latest()
     if (latest === undefined) return undefined
-    const first = this.places.get(this.dots[0]?.id ?? '')?.row ?? 0
+    const first = this.rowOf(this.dots[0]?.id ?? '')
     const top = this.edge(latest, -1)
     return top > first ? (this.rows[top] ?? '') : ''
   }

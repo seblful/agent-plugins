@@ -4,6 +4,9 @@ import { isCutAbove, isCutBelow } from './cut'
 
 export const SPINNER = 'Spinner' // the last thing in the chat while Claude works
 
+// What the band and the message rows tell of the chat
+type View = { isAtFoot: boolean; isWorking?: boolean; endsInNotice?: boolean; size?: string }
+
 /**
  * Which row on screen carries the dots' buttons. Claude Code scrolls the chat for a
  * click on a button in the chat, not on what floats over it, so a row holds them, and
@@ -45,7 +48,7 @@ export class Carrier {
    * `topmost` is the message thought to be the first on screen: '' where the chat itself
    * starts there, undefined with none on screen. `size` is the window's.
    */
-  settle(topmost: string | undefined, isAtFoot: boolean, isWorking = false, size = this.size): void {
+  settle(topmost: string | undefined, { isAtFoot, isWorking = false, endsInNotice = false, size = this.size }: View): void {
     if (this.moved.size > 0) this.track(isAtFoot !== this.wasAtFoot, size !== this.size || (this.hasRisen && !isAtFoot))
     this.wasAtFoot = isAtFoot
     this.size = size
@@ -53,12 +56,14 @@ export class Carrier {
     // its foot the chat has none cut below, though one may have gone without a report
     const below = isAtFoot ? '' : this.below
     const last = isAtFoot && isWorking ? SPINNER : below || ([...this.seen.keys()].at(-1) ?? '')
-    // With none cut, a row no mod is told of may stand at the top. At the foot the last row tells
-    const guess = !isAtFoot && this.seen.has(topmost ?? '') ? topmost : last
+    // With none cut, a row no mod is told of may stand at the top. At the foot the last row
+    // tells, unless Claude Code put a notice under it
+    const isEndKnown = isAtFoot && (isWorking || !endsInNotice)
+    const guess = !isEndKnown && this.seen.has(topmost ?? '') ? topmost : last
     const cut = below || this.above
     this.id = cut || (topmost === '' ? '' : (guess ?? ''))
     this.isTopmost = this.id === (cut ? this.above : topmost)
-    this.isSure = cut !== '' || isAtFoot
+    this.isSure = cut !== '' || isEndKnown
     this.lowest = last
   }
 

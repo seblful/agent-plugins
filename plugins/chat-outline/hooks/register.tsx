@@ -3,14 +3,16 @@ import type { EngineInterface, OnScreen, Register, RenderElement, RenderInput } 
 
 import type { Rail } from '../types'
 import { Carrier, SPINNER } from './carrier'
-import { columnOf, drawButtons, drawCards, drawDots, GUTTER } from './column'
+import { columnOf, drawButtons, drawCards, drawDots, GUTTER, openFrom } from './column'
 import type { Table } from './column'
+import { History, NOTICE } from './history'
 import { Trail } from './trail'
 
 const SETTLE_MS = 30 // one scroll redraws several rows; read them together
-const TRIES = 10 // of a write Claude Code refuses
+const TRIES = 10 // of what Claude Code refuses for a moment
 const PLACINGS = 3 // tries to find where a late prompt stands
 const MAX_ROWS = 4096 // the most `$.session.messages` returns
+const PIECE = 2 ** 21 // bytes of the transcript to a read, which may answer with twice as many
 const FOOT = 7 // rows under the chat, until the band above the prompt tells them
 
 const NEEDS_FULLSCREEN = 'The dots need the fullscreen layout: /tui fullscreen'
@@ -22,7 +24,7 @@ type Row = RenderInput<(typeof ROWS)[number], 'terminal'>
 
 const dots = atom({ plugin: 'chat-outline', key: 'dots' } as const, [], { shape: 'dots-3' }) // those drawn
 const onScreen = atom({ plugin: 'chat-outline', key: 'onScreen' } as const, null, { shape: 'span-1' })
-const rail = atom({ plugin: 'chat-outline', key: 'rail' } as const, null, { shape: 'rail-3' })
+const rail = atom({ plugin: 'chat-outline', key: 'rail' } as const, null, { shape: 'rail-4' })
 const isHidden = atom({ plugin: 'chat-outline', key: 'isHidden' } as const, false, { shape: 'isHidden-1' })
 
 // This load's own: a reload starts them over
@@ -32,9 +34,13 @@ const asked = new Set<string>()
 // Prompts drawn in the chat, perhaps not in the message list
 const unplaced = new Map<string, { text: string; tries: number }>()
 // The fullscreen window's size, the rows of it under the chat, and what the chat shows
-const chat = { windowRows: 0, columns: 0, foot: FOOT, isBandTaken: false, isScrolledBack: false, isWorking: false, isAgentViewed: false, isDetailed: false }
+const chat = { endsInNotice: false, windowRows: 0, columns: 0, foot: FOOT, isBandTaken: false, isScrolledBack: false, isWorking: false, isAgentViewed: false, isDetailed: false }
 let search = ''
+let from = 0 // the first dot with a row of its own, where they do not all fit
 let isStale = false // the message list has grown
+let head = '' // its first row: all before it is read from the transcript
+let jumps = 0 // so far: a new one ends the one under way
+const drawn = new Set<string>() // the messages drawn so far, near the screen or not any more
 let isUnsaved = false // it was read, and the dots drawn are not yet its own
 let isDue = false
 // Whether the chat's own rows are drawn in full, as ctrl+o's transcript draws them; undefined until a row tells
@@ -47,6 +53,11 @@ async function reread($: EngineInterface): Promise<void> {
     const rows = await $.session.messages({ last: MAX_ROWS })
     trail.load(Array.isArray(rows) ? rows : [])
     isUnsaved = true
+    const first = (Array.isArray(rows) && rows[0]?.uuid) || ''
+    if (first !== head) {
+      head = first
+      if (first) $.clock.after(0, () => recall($))
+    }
     for (const [id, prompt] of unplaced) {
       const later = trail.has(id) ? undefined : await $.session.messages({ after: id })
       const isPlaced = trail.has(id) || (Array.isArray(later) && trail.place(id, prompt.text, later[0]?.uuid ?? ''))
@@ -59,6 +70,30 @@ async function reread($: EngineInterface): Promise<void> {
   }
 }
 
+/** Reads the transcript for the prompts the message list leaves out; without one, the chat goes without them. */
+async function recall($: EngineInterface): Promise<void> {
+  const wanted = head
+  const history = new History()
+  try {
+    const { transcriptPath } = await $.session.info()
+    const { size } = await $.fs.stat(transcriptPath)
+    for (let offset = 0; offset < size; offset += PIECE) {
+      history.add(await $.fs.read(transcriptPath, { offset, length: PIECE }))
+    }
+  } catch {
+    return
+  }
+  if (head !== wanted) return // another conversation has come
+  trail.recall(history)
+  chat.endsInNotice ||= history.endsInNotice
+  isUnsaved = true
+  settleSoon($)
+}
+
+function chatRows(): number {
+  return chat.windowRows - chat.foot
+}
+
 function railNow(): Rail | null {
   const { id, isTopmost, isSure, lowest } = carrier
   if (!id || trail.dots.length < 2 || chat.isAgentViewed || chat.isDetailed) return null
@@ -66,7 +101,7 @@ function railNow(): Rail | null {
   const isPlaceSure = isSure && (isTopmost || !chat.isBandTaken)
   // Scrolled up, the chat's first row goes to the prompt Claude Code pins there
   const pinned = chat.isScrolledBack ? 1 : 0
-  return { id, isTopmost, isSure: isPlaceSure, height: chat.windowRows - chat.foot, pinned, columns: chat.columns, cards: lowest }
+  return { id, isTopmost, isSure: isPlaceSure, height: chatRows(), from, pinned, columns: chat.columns, cards: lowest }
 }
 
 async function settle($: EngineInterface): Promise<void> {
@@ -75,8 +110,9 @@ async function settle($: EngineInterface): Promise<void> {
     await update($, dots, () => trail.matching(search))
     isUnsaved = false
   }
-  carrier.settle(trail.top(), !chat.isScrolledBack, chat.isWorking, `${chat.columns}x${chat.windowRows}`)
+  carrier.settle(trail.top(), { ...chat, isAtFoot: !chat.isScrolledBack, size: `${chat.columns}x${chat.windowRows}` })
   const span = trail.settle()
+  from = openFrom(trail.matching(search), span, chatRows(), from)
   // A write redraws the rows, and a row drawn settles again: an equal one would never end
   if (JSON.stringify(railNow()) !== JSON.stringify(await read($, rail))) await update($, rail, railNow)
   if (JSON.stringify(span) !== JSON.stringify(await read($, onScreen))) await update($, onScreen, () => span)
@@ -126,6 +162,7 @@ function note(e: Row): void {
   if (seen !== undefined) carrier.report(rowId, seen)
   if (!isMessage(e)) return
 
+  drawn.add(rowId)
   if (seen !== undefined) trail.report(rowId, seen)
   // Not in the last read: a new message, or one from before a compaction, which never
   // comes. Asked for once
@@ -146,18 +183,50 @@ async function hide($: EngineInterface, isHiding: boolean): Promise<void> {
   await insist($, () => update($, isHidden, () => isHiding))
 }
 
-async function jump($: EngineInterface, rowId: string): Promise<void> {
+/** Scrolls a row to the top of the chat, or to its end; false if Claude Code does not find it. */
+async function reach($: EngineInterface, rowId: string, block: 'start' | 'end' = 'start'): Promise<boolean> {
   carrier.leave()
-  const { deny } = await $.ui.scroll({ to: { requestId: rowId }, block: 'start' })
-  if (deny) $.ui.toast(`Can't jump there: ${deny}`)
-  else trail.arrive(rowId)
+  const { deny } = await $.ui.scroll({ to: { requestId: rowId }, block })
+  if (!deny) trail.arrive(rowId)
+  return !deny
+}
+
+async function jump($: EngineInterface, rowId: string): Promise<void> {
+  jumps += 1
+  if ((await reach($, rowId)) || (await climb($, rowId))) return
+  $.ui.toast("Can't jump there: the chat does not show that prompt")
+}
+
+/**
+ * Claude Code finds a row from before a compaction only while it is drawn, on the screen or
+ * near it. So the way there goes over the rows between, as far each time as one is found. With
+ * none ahead it goes to the same row again: that has Claude Code draw what it left out.
+ */
+async function climb($: EngineInterface, rowId: string): Promise<boolean> {
+  const own = jumps
+  let at = ''
+  let next = trail.startsTo(rowId)
+  for (let tries = 0; tries < TRIES; tries += 1) {
+    for (const id of next) {
+      if (!(await reach($, id, id !== rowId && trail.isAbove(rowId, id) ? 'end' : 'start'))) continue
+      if (id === rowId) return true
+      if (id !== at) tries = 0
+      at = id
+      break
+    }
+    if (!at) return false
+    await $.clock.sleep(SETTLE_MS)
+    if (own !== jumps) return true // a later click has taken over
+    next = [...trail.ahead(drawn, at, rowId), at]
+  }
+  return false
 }
 
 /** What of the dots this row holds, in a box laid over the whole chat; null for none of them. */
 async function overlay($: EngineInterface, table: Table, rowId: string, seen: OnScreen): Promise<RenderElement | null> {
   const now = await read($, rail)
   if (now === null || (rowId !== now.id && rowId !== now.cards)) return null
-  const column = columnOf(await read($, dots), await read($, onScreen), now.height)
+  const column = columnOf(await read($, dots), await read($, onScreen), now)
   const isFromTop = rowId === now.id && now.isTopmost
   const { Box } = table
   return (
@@ -187,10 +256,22 @@ export const register: Register = on => {
     search = ''
     asked.clear()
     carrier = new Carrier()
+    head = ''
+    chat.endsInNotice = false
+    jumps += 1
     for (const [id, text] of trail.clear()) unplaced.set(id, { text, tries: 0 })
     isStale = true
     settleSoon($)
     return bound
+  })
+
+  // Nothing is drawn for the mod where the chat ends in one of Claude Code's notices
+  on('session.append', { door: ['prompt', 'command', 'response', 'tool-result', 'notice'] }, async ($, e, next) => {
+    if (e.agentId === undefined) {
+      chat.endsInNotice = e.message.name === NOTICE
+      settleSoon($)
+    }
+    return next(e)
   })
 
   on('command.run', { command: 'outline' }, async ($, e) => {
@@ -271,6 +352,8 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column" paddingRight={GUTTER}>
         {row}
+        {/* Some rows are as wide as their text: the dots' place is counted from the chat's right edge */}
+        <Box width={chat.columns - GUTTER} height={0} />
         {seen && (await overlay($, table, rowIdOf(e), seen))}
       </Box>
     )
@@ -308,7 +391,7 @@ export const register: Register = on => {
     }
     const now = await read($, rail)
     if (!now?.isSure || (await read($, isHidden))) return next(e)
-    const column = columnOf(await read($, dots), await read($, onScreen), now.height)
+    const column = columnOf(await read($, dots), await read($, onScreen), now)
     const table = $.ui.resolve(e)
     const { Box } = table
     return (

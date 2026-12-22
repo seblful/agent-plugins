@@ -1,35 +1,67 @@
 import type { Elements, RenderElement } from 'claude-code'
 
-import type { Dot, Span } from '../types'
+import type { Dot, Rail, Span } from '../types'
 
 export const GUTTER = 3 // columns: the underlay draws a dot only with a blank on both sides
 
 const MARGIN = 2 // rows kept free above and below the dots
 const CARD_COLUMNS = 60 // at most
-const CARD_ROWS = 5 // a border, two rows of prompt, one of reply
+const GROUP_LINES = 3 // the prompts a group's card shows
 
 export type Table = Pick<Elements['terminal'], 'Box' | 'Button' | 'Text'>
 
-type Mark = { dot: Dot; glyph: '●' | '○' | '·'; color: 'claude' | 'promptBorder' }
+// A row of the column: a prompt's dot, or one mark for a group of them
+type Mark = { first: Dot; dots: readonly Dot[]; glyph: '●' | '○' | '⋮'; color: 'claude' | 'promptBorder' }
 
-// The dots drawn, and how far down a chat of `height` rows they start
+// The rows drawn, and how far down a chat of `height` rows they start
 type Column = { marks: readonly Mark[]; offset: number; height: number }
 
-/** The dots that fit in so many rows, one to a row: those around the screen's own if not all do. */
-export function fitting(dots: readonly Dot[], span: Span | null, rows: number): readonly Dot[] {
-  if (dots.length <= rows) return dots
-  const current = dots.findLastIndex(dot => dot.at <= (span?.first ?? Infinity))
-  const from = Math.max(0, Math.min(dots.length - rows, current - Math.floor(rows / 2)))
-  return dots.slice(from, from + Math.max(0, rows))
+function split(dots: readonly Dot[], parts: number): (readonly Dot[])[] {
+  const start = (part: number) => Math.floor((part * dots.length) / parts)
+  return Array.from({ length: parts }, (_, part) => dots.slice(start(part), start(part + 1)))
 }
 
-/** A dot to a row in the middle of the chat: ● on screen, ○ not, · at an end with more beyond. */
-export function columnOf(dots: readonly Dot[], span: Span | null, height: number): Column {
-  const drawn = fitting(dots, span, height - 2 * MARGIN)
-  const marks = drawn.map((dot, at): Mark => {
-    if (span && dot.at >= span.first && dot.at <= span.last) return { dot, glyph: '●', color: 'claude' }
-    const hasMore = (at === 0 && dot !== dots[0]) || (at === drawn.length - 1 && dot !== dots.at(-1))
-    return { dot, glyph: hasMore ? '·' : '○', color: 'promptBorder' }
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
+
+/** How many of the rows take a dot each once the dots do not fit; the others are for groups, if there is room for any. */
+function singles(rows: number): number {
+  return rows < 4 ? Math.max(0, rows) : Math.ceil(rows / 2)
+}
+
+/**
+ * The first dot with a row of its own. While the screen is among them they stay, and so does
+ * the dot under the pointer for its second click; else they come to be around the screen.
+ */
+export function openFrom(dots: readonly Dot[], span: Span | null, height: number, before: number): number {
+  const count = singles(height - 2 * MARGIN)
+  const current = dots.findLastIndex(dot => dot.at <= (span?.first ?? Infinity))
+  const isAmong = current >= before && current < before + count
+  return clamp(isAmong ? before : current - Math.floor(count / 2), 0, Math.max(0, dots.length - count))
+}
+
+/** The dots in so many rows: if they do not fit, one each from `from` on, and those above and below in even groups. */
+export function grouped(dots: readonly Dot[], rows: number, from: number): readonly (readonly Dot[])[] {
+  if (dots.length <= rows) return dots.map(dot => [dot])
+  const count = singles(rows)
+  const near = dots.slice(from, from + count)
+  if (count === Math.max(0, rows)) return split(near, near.length)
+  const groups = rows - count
+  const above = from
+  const below = dots.length - count - from
+  // On both sides at least one, and no more than there are dots
+  const share = Math.round((groups * above) / (above + below))
+  const groupsAbove = clamp(share, Math.max(Math.min(above, 1), groups - below), Math.min(above, groups - Math.min(below, 1)))
+  return [...split(dots.slice(0, from), groupsAbove), ...split(near, near.length), ...split(dots.slice(from + count), groups - groupsAbove)]
+}
+
+/** The column in the middle of the chat: ● on screen, ○ not, ⋮ a group. */
+export function columnOf(dots: readonly Dot[], span: Span | null, { height, from }: Pick<Rail, 'height' | 'from'>): Column {
+  const marks = grouped(dots, height - 2 * MARGIN, from).flatMap((group): Mark[] => {
+    const [first] = group
+    if (!first) return []
+    const isOnScreen = span !== null && group.some(dot => dot.at >= span.first && dot.at <= span.last)
+    const glyph = group.length > 1 ? '⋮' : isOnScreen ? '●' : '○'
+    return [{ first, dots: group, glyph, color: isOnScreen ? 'claude' : 'promptBorder' }]
   })
   return { marks, offset: Math.floor((height - marks.length) / 2), height }
 }
@@ -47,30 +79,35 @@ export function drawDots({ Box, Text }: Table, { marks }: Column): RenderElement
 
 /**
  * The dots as buttons, each in another color under the pointer. Those drawn elsewhere at rest
- * lie over blank ones: a chat scrolled under a resting pointer shows it nothing new, and is
- * still clicked.
+ * lie over empty ones: a chat scrolled under a resting pointer shows it nothing new, and is
+ * still clicked. Empty, not blank: blanks would cut a hole into a picture as wide as the chat.
  */
 export function drawButtons(table: Table, { marks, offset }: Column, isDrawnBelow: boolean, press: (dot: Dot) => Promise<void>): RenderElement {
   const { Box, Button, Text } = table
   return (
     <Box key="dots" position="absolute" top={offset} right={0} width={GUTTER} height={marks.length} flexDirection="column" overflow="hidden">
-      {marks.map(({ dot, glyph, color }) => (
-        <Box key={`row-${dot.id}`} width={GUTTER} height={1} hover={{ scope: dot.id }}>
+      {marks.map(({ first, glyph, color }) => (
+        <Box key={`row-${first.id}`} width={GUTTER} height={1} hover={{ scope: first.id }}>
+          {/* A button with a Box in it is not inverted under the pointer, but barred at its left: that
+              column is cut off, with the text an empty button needs, or it would draw its label */}
           {isDrawnBelow && (
-            <Button key={`blank-${dot.id}`} label={dot.text} plain onPress={() => press(dot)}>
-              <Text>{' '.repeat(GUTTER)}</Text>
-            </Button>
+            <Box position="absolute" left={-2}>
+              <Button key={`empty-${first.id}`} label={first.text} plain onPress={() => press(first)}>
+                <Box width={GUTTER + 1}>
+                  <Text>○</Text>
+                </Box>
+              </Button>
+            </Box>
           )}
-          {/* A button with a Box in it is not inverted under the pointer, but barred at its left: that column is cut off */}
           <Box
             position="absolute"
             left={-1}
             width={GUTTER + 1}
-            {...(isDrawnBelow ? { display: 'none', hover: { scope: dot.id, display: 'flex' } } : {})}
+            {...(isDrawnBelow ? { display: 'none', hover: { scope: first.id, display: 'flex' } } : {})}
           >
-            <Button key={dot.id} label={dot.text} plain onPress={() => press(dot)}>
+            <Button key={first.id} label={first.text} plain onPress={() => press(first)}>
               <Box>
-                <Text color={color} hover={{ scope: dot.id, color: 'suggestion' }}>{` ${glyph} `}</Text>
+                <Text color={color} hover={{ scope: first.id, color: 'suggestion' }}>{` ${glyph} `}</Text>
               </Box>
             </Button>
           </Box>
@@ -80,33 +117,46 @@ export function drawButtons(table: Table, { marks, offset }: Column, isDrawnBelo
   )
 }
 
-/** The dots' cards, each of which shows while the pointer is on its button, in whichever row that is. */
+type Line = { text: string; rows: number; isDim: boolean }
+
+/** What a card says: the prompt and how the reply starts, or how many prompts a group has and how the first ones start. */
+function linesOf({ first, dots }: Mark, room: number): Line[] {
+  if (dots.length > 1) {
+    const starts = dots.slice(0, GROUP_LINES).map(({ text }) => ({ text, rows: 1, isDim: false }))
+    return [{ text: `${dots.length} prompts`, rows: 1, isDim: true }, ...starts]
+  }
+  const prompt = { text: first.text, rows: [...first.text].length > room ? 2 : 1, isDim: false }
+  return first.reply ? [prompt, { text: first.reply, rows: 1, isDim: true }] : [prompt]
+}
+
+/** The cards, each of which shows while the pointer is on its button, in whichever row that is. */
 export function drawCards(table: Table, { marks, offset, height }: Column, columns: number): RenderElement[] {
   const { Box } = table
-  return marks.map(({ dot }, at) => {
+  const room = Math.min(CARD_COLUMNS, columns - 2 * GUTTER) - 4 // a border and a blank on both sides
+  return marks.map((mark, at) => {
+    const { id } = mark.first
     const row = offset + at
+    const lines = linesOf(mark, room)
+    const rows = lines.reduce((sum, line) => sum + line.rows, 2)
     // The chat's last row holds Claude Code's own button to the bottom
-    const isLow = row + CARD_ROWS > height
+    const isLow = row + rows > height
     return (
       <Box
-        key={`card-${dot.id}`}
+        key={`card-${id}`}
         position="absolute"
         {...(isLow ? { bottom: height - row - 2 } : { top: row - 1 })}
         right={GUTTER}
         display="none"
-        hover={{ scope: dot.id, display: 'flex' }}
+        hover={{ scope: id, display: 'flex' }}
       >
-        {drawCard(table, dot, Math.min(CARD_COLUMNS, columns - 2 * GUTTER))}
+        {drawCard(table, lines, rows, room)}
       </Box>
     )
   })
 }
 
-function drawCard({ Box, Text }: Table, dot: Dot, columns: number): RenderElement {
-  const room = columns - 4 // a border and a blank on both sides
-  const length = [...dot.text].length
-  const width = Math.min(room, Math.max(length, [...dot.reply].length)) + 4
-  const rows = 2 + (length > room ? 2 : 1) + (dot.reply === '' ? 0 : 1)
+function drawCard({ Box, Text }: Table, lines: readonly Line[], rows: number, room: number): RenderElement {
+  const width = Math.min(room, Math.max(...lines.map(({ text }) => [...text].length))) + 4
   return (
     <Box width={width}>
       {/* Blanks, or the chat's text would show between the card's own and touch its border */}
@@ -116,12 +166,11 @@ function drawCard({ Box, Text }: Table, dot: Dot, columns: number): RenderElemen
         ))}
       </Box>
       <Box width={width} paddingX={1} flexDirection="column" borderStyle="round" borderColor="promptBorder">
-        <Text maxLines={2}>{dot.text}</Text>
-        {dot.reply !== '' && (
-          <Text dimColor wrap="truncate-end">
-            {dot.reply}
+        {lines.map(line => (
+          <Text dimColor={line.isDim} maxLines={line.rows}>
+            {line.text}
           </Text>
-        )}
+        ))}
       </Box>
     </Box>
   )

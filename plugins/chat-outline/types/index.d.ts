@@ -11,6 +11,7 @@ export type Rail = {
   isTopmost: boolean // it stands at the chat's first row; else at its last
   isSure: boolean // else its place is a guess, and the row draws the dots itself
   height: number // the chat's, in rows
+  from: number // the first dot with a row of its own, where they do not all fit
   pinned: number // rows of it that the pinned prompt takes
   columns: number // the window's
   cards: string // the row that holds the dots' cards: those under it would be painted over them
