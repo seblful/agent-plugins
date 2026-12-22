@@ -98,7 +98,7 @@ How the principles in `code` are written in one language. The stack each skill n
 
 > Claude Code only, in the fullscreen terminal layout (`/tui fullscreen`): elsewhere Claude Code gives a mod no transcript to scroll.
 
-- **chat-outline** (mod) — lists your prompts and skill commands beside the chat; those on screen light up as you scroll. Click one to jump to it, and again for Claude's last answer to it. `Alt+↑` and `Alt+↓` step through them from the input box. `/outline` hides or shows the list, `/outline <text>` searches it. It opens by itself in a terminal at least 144 columns wide, or 110 once you have opened it with `/outline`. To scroll the diff panel's file list, use `Ctrl+↑` and `Ctrl+↓`. A resumed session lists nothing from before its last `/compact`.
+- **chat-outline** (mod) — a column of dots at the right edge of the chat, one per prompt or skill command; those on screen are lit. Click a dot to jump to its prompt, and again for Claude's last answer to it; point at one to read the prompt. `Alt+↑` and `Alt+↓` step through them from the input box. `/outline` hides or shows the dots, `/outline <text>` keeps those whose prompt holds the text. The dots appear once there are two prompts and the chat is taller than the screen, and take three columns of it. To scroll the diff panel's file list, use `Ctrl+↑` and `Ctrl+↓`. A resumed session has no dots from before its last `/compact`.
 
 ## Contributing
 

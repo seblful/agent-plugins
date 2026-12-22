@@ -2,7 +2,7 @@ import type { OnScreen, SessionMessage } from 'claude-code'
 
 import type { Dot, Span } from '../types'
 
-const MAX_TEXT = 200 // characters; the pane cuts to its own width
+const MAX_TEXT = 200 // characters; a label cuts to its own width
 
 // A skill's command leads with its message; `/compact` and its like with their name
 const SKILL_COMMAND = /^<command-message>.*?<command-name>(.*?)<\/command-name>(?:\s*<command-args>(.*?)<\/command-args>)?/s
@@ -25,7 +25,8 @@ export class Trail {
   private places = new Map<string, { row: number; dot: number }>()
   private shown = new Set<string>() // the latest reported last
   private hidden = new Set<string>()
-  private cut = new Set<string>() // shown, but for its top
+  private cutAbove = new Set<string>() // shown, but for its top
+  private cutBelow = new Set<string>() // shown, but for its end
 
   load(messages: readonly SessionMessage[]): void {
     this.dots = []
@@ -74,10 +75,12 @@ export class Trail {
   report(rowId: string, seen: OnScreen | null): void {
     this.shown.delete(rowId)
     this.hidden.delete(rowId)
-    this.cut.delete(rowId)
+    this.cutAbove.delete(rowId)
+    this.cutBelow.delete(rowId)
     if (seen) this.shown.add(rowId)
     else this.hidden.add(rowId)
-    if (seen && seen.first > 0) this.cut.add(rowId)
+    if (seen && seen.first > 0) this.cutAbove.add(rowId)
+    if (seen && seen.last < seen.of - 1) this.cutBelow.add(rowId)
   }
 
   /** A jump landed on this row: a skill command's never reports itself. */
@@ -91,15 +94,28 @@ export class Trail {
     this.load([])
     this.shown.clear()
     this.hidden.clear()
-    this.cut.clear()
+    this.cutAbove.clear()
+    this.cutBelow.clear()
+  }
+
+  /** The topmost message on screen: '' for none, and for the chat's first, which has the banner above it. */
+  top(): string {
+    const latest = this.latest()
+    const top = latest === undefined ? 0 : this.edge(latest, -1)
+    return top > 0 ? (this.rows[top] ?? '') : ''
+  }
+
+  /** The chat's last message, '' for none. */
+  end(): string {
+    return this.rows.at(-1) ?? ''
   }
 
   /** Null while no known row is on screen, as in a long run of tool calls. */
   span(): Span | null {
-    const latest = this.places.get([...this.shown].findLast(id => this.places.has(id)) ?? '')
-    if (!latest || this.dots.length === 0) return null
-    const first = this.edge(latest.row, -1)
-    const last = this.edge(latest.row, 1)
+    const latest = this.latest()
+    if (latest === undefined || this.dots.length === 0) return null
+    const first = this.edge(latest, -1)
+    const last = this.edge(latest, 1)
     for (const id of this.shown) {
       const place = this.places.get(id)
       if (place && (place.row < first || place.row > last)) this.shown.delete(id)
@@ -107,13 +123,18 @@ export class Trail {
     return { first: this.dotAt(first), last: this.dotAt(last) }
   }
 
-  // A jump unmounts the rows it leaves without reporting them hidden, so what is
-  // on screen ends at the first hidden row on either side of the latest report
+  private latest(): number | undefined {
+    return this.places.get([...this.shown].findLast(id => this.places.has(id)) ?? '')?.row
+  }
+
+  // A jump unmounts the rows it leaves without reporting them hidden, so what is on
+  // screen ends at the first row hidden or cut on either side of the latest report
   private edge(from: number, step: 1 | -1): number {
     let edge = from
+    const cut = step === -1 ? this.cutAbove : this.cutBelow
     for (let row = from + step; row >= 0 && row < this.rows.length; row += step) {
       const id = this.rows[row] ?? ''
-      if (this.hidden.has(id) || (step === -1 && this.cut.has(this.rows[edge] ?? ''))) break
+      if (this.hidden.has(id) || cut.has(this.rows[edge] ?? '')) break
       if (this.shown.has(id)) edge = row
     }
     return edge
