@@ -5,14 +5,14 @@ import type { Rail } from '../types'
 import { Carrier, SPINNER } from './carrier'
 import { columnOf, drawButtons, drawCards, drawDots, GUTTER, openFrom } from './column'
 import type { Table } from './column'
-import { History, NOTICE } from './history'
+import { NOTICE } from './history'
+import { Jumper } from './jump'
+import { Reader } from './reader'
+import type { Source } from './reader'
 import { Trail } from './trail'
 
 const SETTLE_MS = 30 // one scroll redraws several rows; read them together
-const TRIES = 10 // of what Claude Code refuses for a moment
-const PLACINGS = 3 // tries to find where a late prompt stands
-const MAX_ROWS = 4096 // the most `$.session.messages` returns
-const PIECE = 2 ** 21 // bytes of the transcript to a read, which may answer with twice as many
+const TRIES = 10 // of a write Claude Code refuses for a moment
 const FOOT = 7 // rows under the chat, until the band above the prompt tells them
 
 const NEEDS_FULLSCREEN = 'The dots need the fullscreen layout: /tui fullscreen'
@@ -30,63 +30,33 @@ const isHidden = atom({ plugin: 'chat-outline', key: 'isHidden' } as const, fals
 // This load's own: a reload starts them over
 const trail = new Trail()
 let carrier = new Carrier()
-const asked = new Set<string>()
-// Prompts drawn in the chat, perhaps not in the message list
-const unplaced = new Map<string, { text: string; tries: number }>()
+const jumper = new Jumper(trail, () => carrier.leave())
+const reader = new Reader(trail)
+let saved = 0 // the reader's revision that the dots drawn are of
 // The fullscreen window's size, the rows of it under the chat, and what the chat shows
 const chat = { endsInNotice: false, windowRows: 0, columns: 0, foot: FOOT, isBandTaken: false, isScrolledBack: false, isWorking: false, isAgentViewed: false, isDetailed: false }
 let search = ''
 let from = 0 // the first dot with a row of its own, where they do not all fit
-let isStale = false // the message list has grown
-let head = '' // its first row: all before it is read from the transcript
-let jumps = 0 // so far: a new one ends the one under way
-const drawn = new Set<string>() // the messages drawn so far, near the screen or not any more
-let isUnsaved = false // it was read, and the dots drawn are not yet its own
 let isDue = false
 // Whether the chat's own rows are drawn in full, as ctrl+o's transcript draws them; undefined until a row tells
 let isVerbose: boolean | undefined
 let isUnderlaid = false // Claude Code raises no underlay under reduced motion: the row then draws the dots itself
 
-async function reread($: EngineInterface): Promise<void> {
-  isStale = false
-  try {
-    const rows = await $.session.messages({ last: MAX_ROWS })
-    trail.load(Array.isArray(rows) ? rows : [])
-    isUnsaved = true
-    const first = (Array.isArray(rows) && rows[0]?.uuid) || ''
-    if (first !== head) {
-      head = first
-      if (first) $.clock.after(0, () => recall($))
-    }
-    for (const [id, prompt] of unplaced) {
-      const later = trail.has(id) ? undefined : await $.session.messages({ after: id })
-      const isPlaced = trail.has(id) || (Array.isArray(later) && trail.place(id, prompt.text, later[0]?.uuid ?? ''))
-      // Refused for a moment, or for good: a row still waiting, one behind a compaction
-      prompt.tries += 1
-      if (isPlaced || prompt.tries === PLACINGS) unplaced.delete(id)
-    }
-  } catch {
-    isStale = true // No session is bound yet; the next row drawn tries again
+// Claude Code lets `$` go to this file's own functions alone: the classes get what they need of it
+function sourceOf($: EngineInterface): Source {
+  return {
+    messages: which => $.session.messages(which),
+    transcript: async () => {
+      const { transcriptPath } = await $.session.info()
+      const { size } = await $.fs.stat(transcriptPath)
+      return { size, read: (offset, length) => $.fs.read(transcriptPath, { offset, length }) }
+    },
   }
 }
 
-/** Reads the transcript for the prompts the message list leaves out; without one, the chat goes without them. */
 async function recall($: EngineInterface): Promise<void> {
-  const wanted = head
-  const history = new History()
-  try {
-    const { transcriptPath } = await $.session.info()
-    const { size } = await $.fs.stat(transcriptPath)
-    for (let offset = 0; offset < size; offset += PIECE) {
-      history.add(await $.fs.read(transcriptPath, { offset, length: PIECE }))
-    }
-  } catch {
-    return
-  }
-  if (head !== wanted) return // another conversation has come
-  trail.recall(history)
-  chat.endsInNotice ||= history.endsInNotice
-  isUnsaved = true
+  if (!(await reader.recall(sourceOf($)))) return
+  chat.endsInNotice ||= reader.endsInNotice
   settleSoon($)
 }
 
@@ -105,10 +75,11 @@ function railNow(): Rail | null {
 }
 
 async function settle($: EngineInterface): Promise<void> {
-  if (isStale) await reread($)
-  if (isUnsaved) {
+  if (await reader.refresh(sourceOf($))) $.clock.after(0, () => recall($))
+  const { revision } = reader // the trail may change again during the write
+  if (saved !== revision) {
     await update($, dots, () => trail.matching(search))
-    isUnsaved = false
+    saved = revision
   }
   carrier.settle(trail.top(), { ...chat, isAtFoot: !chat.isScrolledBack, size: `${chat.columns}x${chat.windowRows}` })
   const span = trail.settle()
@@ -162,14 +133,9 @@ function note(e: Row): void {
   if (seen !== undefined) carrier.report(rowId, seen)
   if (!isMessage(e)) return
 
-  drawn.add(rowId)
+  jumper.note(rowId)
   if (seen !== undefined) trail.report(rowId, seen)
-  // Not in the last read: a new message, or one from before a compaction, which never
-  // comes. Asked for once
-  if (trail.has(rowId) || asked.has(rowId)) return
-  asked.add(rowId)
-  isStale = true
-  if (isPrompt) unplaced.set(rowId, { text: e.props.text, tries: 0 })
+  reader.note(rowId, isPrompt ? e.props.text : undefined)
 }
 
 /** Draws only the dots of the prompts that hold the text; all of them for ''. */
@@ -183,43 +149,9 @@ async function hide($: EngineInterface, isHiding: boolean): Promise<void> {
   await insist($, () => update($, isHidden, () => isHiding))
 }
 
-/** Scrolls a row to the top of the chat, or to its end; false if Claude Code does not find it. */
-async function reach($: EngineInterface, rowId: string, block: 'start' | 'end' = 'start'): Promise<boolean> {
-  carrier.leave()
-  const { deny } = await $.ui.scroll({ to: { requestId: rowId }, block })
-  if (!deny) trail.arrive(rowId)
-  return !deny
-}
-
 async function jump($: EngineInterface, rowId: string): Promise<void> {
-  jumps += 1
-  if ((await reach($, rowId)) || (await climb($, rowId))) return
-  $.ui.toast("Can't jump there: the chat does not show that prompt")
-}
-
-/**
- * Claude Code finds a row from before a compaction only while it is drawn, on the screen or
- * near it. So the way there goes over the rows between, as far each time as one is found. With
- * none ahead it goes to the same row again: that has Claude Code draw what it left out.
- */
-async function climb($: EngineInterface, rowId: string): Promise<boolean> {
-  const own = jumps
-  let at = ''
-  let next = trail.startsTo(rowId)
-  for (let tries = 0; tries < TRIES; tries += 1) {
-    for (const id of next) {
-      if (!(await reach($, id, id !== rowId && trail.isAbove(rowId, id) ? 'end' : 'start'))) continue
-      if (id === rowId) return true
-      if (id !== at) tries = 0
-      at = id
-      break
-    }
-    if (!at) return false
-    await $.clock.sleep(SETTLE_MS)
-    if (own !== jumps) return true // a later click has taken over
-    next = [...trail.ahead(drawn, at, rowId), at]
-  }
-  return false
+  const isFound = await jumper.to({ scroll: args => $.ui.scroll(args), sleep: ms => $.clock.sleep(ms) }, rowId)
+  if (!isFound) $.ui.toast("Can't jump there: the chat does not show that prompt")
 }
 
 /** What of the dots this row holds, in a box laid over the whole chat; null for none of them. */
@@ -254,13 +186,10 @@ export const register: Register = on => {
   on('session.load', async ($, e, next) => {
     const bound = await next(e)
     search = ''
-    asked.clear()
     carrier = new Carrier()
-    head = ''
     chat.endsInNotice = false
-    jumps += 1
-    for (const [id, text] of trail.clear()) unplaced.set(id, { text, tries: 0 })
-    isStale = true
+    jumper.cancel()
+    reader.restart()
     settleSoon($)
     return bound
   })
