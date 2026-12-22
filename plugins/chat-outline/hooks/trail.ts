@@ -1,4 +1,4 @@
-import type { SessionMessage } from 'claude-code'
+import type { OnScreen, SessionMessage } from 'claude-code'
 
 import type { Dot, Span } from '../types'
 
@@ -14,25 +14,35 @@ function promptText(row: SessionMessage): string {
   if (row.role !== 'user' || row.toolResults?.length) return ''
   const text = row.text.trim().replace(SKILL_COMMAND, '$1 $2')
   if (HARNESS_ROW.test(text)) return ''
-  return [...text.replace(PASTE_TAG, ' ').replace(/\s+/g, ' ').trim()].slice(0, MAX_TEXT).join('')
+  return text.replace(PASTE_TAG, ' ').replace(/\s+/g, ' ').trim()
 }
 
 /** The conversation's prompts, and which of its exchanges are on screen. */
 export class Trail {
   dots: Dot[] = []
+  private texts: string[] = [] // each prompt whole, in lower case, to search in
   private rows: string[] = []
   private places = new Map<string, { row: number; dot: number }>()
   private shown = new Set<string>() // the latest reported last
   private hidden = new Set<string>()
+  private cut = new Set<string>() // shown, but for its top
 
   load(messages: readonly SessionMessage[]): void {
     this.dots = []
+    this.texts = []
     this.rows = []
     this.places.clear()
     for (const message of messages) {
       if (!message.uuid) continue
       const text = promptText(message)
-      if (text) this.dots.push({ id: message.uuid, text })
+      const dot = this.dots.at(-1)
+      if (text) {
+        const start = [...text].slice(0, MAX_TEXT).join('')
+        this.dots.push({ id: message.uuid, text: start, answer: null, at: this.dots.length })
+        this.texts.push(text.toLowerCase())
+      } else if (dot && message.role === 'assistant' && message.text.trim()) {
+        dot.answer = message.uuid
+      }
       // Rows ahead of the first prompt count as its own
       this.places.set(message.uuid, { row: this.rows.length, dot: Math.max(0, this.dots.length - 1) })
       this.rows.push(message.uuid)
@@ -43,17 +53,45 @@ export class Trail {
     return this.places.has(rowId)
   }
 
-  report(rowId: string, isShown: boolean): void {
+  /** The dots whose prompt holds the text, in any case; all of them for ''. */
+  matching(search: string): Dot[] {
+    const wanted = search.toLowerCase()
+    return this.dots.filter(dot => this.texts[dot.at]?.includes(wanted))
+  }
+
+  isShown(rowId: string): boolean {
+    return this.shown.has(rowId)
+  }
+
+  /** The nearest of these dots above (-1) or below (1) the top of the screen. */
+  nearest(dots: readonly Dot[], way: 1 | -1, top: number): Dot | undefined {
+    if (way === 1) return dots.find(dot => dot.at > top)
+    // Part way down an exchange, the nearest prompt above is its own
+    const isOwnAbove = !this.shown.has(this.dots[top]?.id ?? '')
+    return dots.findLast(dot => dot.at < top || (isOwnAbove && dot.at === top))
+  }
+
+  report(rowId: string, seen: OnScreen | null): void {
     this.shown.delete(rowId)
     this.hidden.delete(rowId)
-    if (isShown) this.shown.add(rowId)
+    this.cut.delete(rowId)
+    if (seen) this.shown.add(rowId)
     else this.hidden.add(rowId)
+    if (seen && seen.first > 0) this.cut.add(rowId)
+  }
+
+  /** A jump landed on this row: a skill command's never reports itself. */
+  arrive(rowId: string): void {
+    this.hidden.delete(rowId)
+    this.shown.delete(rowId)
+    this.shown.add(rowId)
   }
 
   clear(): void {
     this.load([])
     this.shown.clear()
     this.hidden.clear()
+    this.cut.clear()
   }
 
   /** Null while no known row is on screen, as in a long run of tool calls. */
@@ -75,7 +113,7 @@ export class Trail {
     let edge = from
     for (let row = from + step; row >= 0 && row < this.rows.length; row += step) {
       const id = this.rows[row] ?? ''
-      if (this.hidden.has(id)) break
+      if (this.hidden.has(id) || (step === -1 && this.cut.has(this.rows[edge] ?? ''))) break
       if (this.shown.has(id)) edge = row
     }
     return edge

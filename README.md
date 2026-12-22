@@ -17,7 +17,7 @@ Add the marketplace, then install the plugins you want:
 /plugin install lenses@agent-plugins
 /plugin install meta@agent-plugins
 /plugin install agent-rows@agent-plugins
-/plugin install scroll-dots@agent-plugins
+/plugin install chat-outline@agent-plugins
 ```
 
 Or browse them in `/plugin > Discover`. To update from your shell, refresh the marketplace first, then each plugin, and restart Claude Code:
@@ -105,11 +105,11 @@ How you and your assistant work together, rather than what the code says.
 
 - **agent-rows** (mod) — shows what each subagent is doing, with its context, time, estimated cost, token activity, model, and effort. A `?` after the cost marks a model Claude Code had no price for. A flat yellow token line means the agent is waiting on a tool or stuck. `waiting` means it is held on background work, a plan's approval, or an agent it started.
 
-### scroll-dots
+### chat-outline
 
 > Claude Code only, in the fullscreen terminal layout (`/tui fullscreen`): elsewhere Claude Code gives a mod no transcript to scroll.
 
-- **scroll-dots** (mod) — a column of dots beside the chat, one for each prompt and skill command you sent. Click a dot to jump to it; the dots of what is on screen light up as you scroll. It opens by itself in a terminal at least 144 columns wide; `/dots` opens it at any width and hides it, and the choice is kept. A resumed session has no dots for what came before its last `/compact`.
+- **chat-outline** (mod) — lists your prompts and skill commands beside the chat; those on screen light up as you scroll. Click one to jump to it, and again for Claude's last answer to it. `Alt+↑` and `Alt+↓` step through them from the input box. `/outline` hides or shows the list, `/outline <text>` searches it. It opens by itself in a terminal at least 144 columns wide, or 110 once you have opened it with `/outline`. To scroll the diff panel's file list, use `Ctrl+↑` and `Ctrl+↓`. A resumed session lists nothing from before its last `/compact`.
 
 ## Contributing
 

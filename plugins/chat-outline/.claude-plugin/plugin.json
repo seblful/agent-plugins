@@ -1,0 +1,21 @@
+{
+  "name": "chat-outline",
+  "version": "0.1.1",
+  "description": "A Claude Code mod that lists your prompts beside the chat, to get around a long conversation. Click one to jump to it, and again for Claude's answer; Alt+Up and Alt+Down step through them; what is on screen lights up as you scroll. `/outline` hides and shows the list, `/outline <text>` searches it. Needs the fullscreen terminal layout. Claude Code only.",
+  "author": {
+    "name": "Aliaksei Chymba",
+    "email": "alesha.chimba@gmail.com"
+  },
+  "homepage": "https://github.com/seblful/agent-plugins",
+  "repository": "https://github.com/seblful/agent-plugins",
+  "license": "MIT",
+  "keywords": [
+    "mod",
+    "scroll",
+    "navigation",
+    "transcript",
+    "outline",
+    "ui"
+  ],
+  "types": "./types/index.d.ts"
+}

@@ -1,7 +1,7 @@
 {
   "name": "agent-plugins",
   "description": "Curated coding assistant workflows for code, projects, and conversations, packaged as Claude Code plugins and Agent Skills.",
-  "version": "1.0.16",
+  "version": "1.0.17",
   "owner": {
     "name": "Aliaksei Chymba",
     "email": "alesha.chimba@gmail.com"
@@ -33,9 +33,12 @@
       "source": "./plugins/agent-rows"
     },
     {
-      "name": "scroll-dots",
-      "description": "A Claude Code mod that puts a column of dots beside the chat, one for each prompt you sent. Click a dot to jump to that prompt; the dots of what is on screen light up as you scroll. `/dots` closes and reopens it. Needs the fullscreen terminal layout. Claude Code only.",
-      "source": "./plugins/scroll-dots"
+      "name": "chat-outline",
+      "description": "A Claude Code mod that lists your prompts beside the chat, to get around a long conversation. Click one to jump to it, and again for Claude's answer; Alt+Up and Alt+Down step through them; what is on screen lights up as you scroll. `/outline` hides and shows the list, `/outline <text>` searches it. Needs the fullscreen terminal layout. Claude Code only.",
+      "source": "./plugins/chat-outline"
     }
-  ]
+  ],
+  "renames": {
+    "scroll-dots": "chat-outline"
+  }
 }
