@@ -1,11 +1,10 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, OnScreen, Register, RenderElement, RenderInput } from 'claude-code'
+import type { EngineInterface, Register, RenderElement, RenderInput } from 'claude-code'
 
 import type { Rail } from '../types'
 import { Carrier, SPINNER } from './carrier'
 import { columnOf, drawButtons, drawCards, drawDots, GUTTER, openFrom } from './column'
 import type { Table } from './column'
-import { NOTICE } from './history'
 import { Jumper } from './jump'
 import { Reader } from './reader'
 import type { Source } from './reader'
@@ -24,7 +23,7 @@ type Row = RenderInput<(typeof ROWS)[number], 'terminal'>
 
 const dots = atom({ plugin: 'chat-outline', key: 'dots' } as const, [], { shape: 'dots-3' }) // those drawn
 const onScreen = atom({ plugin: 'chat-outline', key: 'onScreen' } as const, null, { shape: 'span-1' })
-const rail = atom({ plugin: 'chat-outline', key: 'rail' } as const, null, { shape: 'rail-5' })
+const rail = atom({ plugin: 'chat-outline', key: 'rail' } as const, null, { shape: 'rail-6' })
 const isHidden = atom({ plugin: 'chat-outline', key: 'isHidden' } as const, false, { shape: 'isHidden-1' })
 
 // This load's own: a reload starts them over
@@ -34,7 +33,7 @@ const jumper = new Jumper(trail, () => carrier.leave())
 const reader = new Reader(trail)
 let saved = 0 // the reader's revision that the dots drawn are of
 // The fullscreen window's size, the rows of it under the chat, and what the chat shows
-const chat = { endsInNotice: false, windowRows: 0, columns: 0, foot: FOOT, isBandTaken: false, isScrolledBack: false, isWorking: false, isAgentViewed: false, isDetailed: false }
+const chat = { windowRows: 0, columns: 0, foot: FOOT, isScrolledBack: false, isWorking: false, isAgentViewed: false, isDetailed: false }
 let search = ''
 let from = 0 // the first dot with a row of its own, where they do not all fit
 let isDue = false
@@ -56,7 +55,6 @@ function sourceOf($: EngineInterface): Source {
 
 async function recall($: EngineInterface): Promise<void> {
   if (!(await reader.recall(sourceOf($)))) return
-  chat.endsInNotice ||= reader.endsInNotice
   settleSoon($)
 }
 
@@ -65,13 +63,9 @@ function chatRows(): number {
 }
 
 function railNow(): Rail | null {
-  const { id, isTopmost, isSure, isCovered, lowest } = carrier
-  if (!id || trail.dots.length < 2 || chat.isAgentViewed || chat.isDetailed) return null
-  // Counted from the chat's end, a row's place is off by what stands in the band
-  const isPlaceSure = isSure && (isTopmost || !chat.isBandTaken)
-  // Scrolled up, the chat's first row goes to the prompt Claude Code pins there
-  const pinned = chat.isScrolledBack ? 1 : 0
-  return { id, isTopmost, isUnderlaid: isPlaceSure && !isCovered, height: chatRows(), from, pinned, columns: chat.columns, cards: lowest }
+  const { holders, isCovered } = carrier
+  if (holders.length === 0 || trail.dots.length < 2 || chat.isAgentViewed || chat.isDetailed) return null
+  return { holders, isCovered, height: chatRows(), from, columns: chat.columns }
 }
 
 async function settle($: EngineInterface): Promise<void> {
@@ -159,17 +153,20 @@ async function jump($: EngineInterface, rowId: string): Promise<void> {
   if (!isFound) $.ui.toast("Can't jump there: the chat does not show that prompt")
 }
 
-/** What of the dots this row holds, in a box laid over the whole chat; null for none of them. */
-async function overlay($: EngineInterface, table: Table, rowId: string, seen: OnScreen): Promise<RenderElement | null> {
+/**
+ * What of the dots this row holds, in a box laid over the whole chat; null for none of them. The
+ * box is put far above the chat, and the terminal draws none higher than the chat's top: so it
+ * stands there whichever row holds it, and stays when a scroll moves the row.
+ */
+async function overlay($: EngineInterface, table: Table, rowId: string): Promise<RenderElement | null> {
   const now = await read($, rail)
-  if (now === null || (rowId !== now.id && rowId !== now.cards)) return null
+  if (!now?.holders.includes(rowId)) return null
   const column = columnOf(await read($, dots), await read($, onScreen), now)
-  const isFromTop = rowId === now.id && now.isTopmost
   const { Box } = table
   return (
-    <Box key="chat" position="absolute" {...(isFromTop ? { top: seen.first - now.pinned } : { bottom: seen.of - 1 - seen.last })} right={0} width={0} height={now.height}>
-      {rowId === now.id && drawButtons(table, column, isUnderlaid && now.isUnderlaid, dot => jump($, trail.click(dot)))}
-      {rowId === now.cards && drawCards(table, column, now.columns)}
+    <Box key="chat" position="absolute" top={-2 * now.height} right={0} width={0} height={now.height}>
+      {drawButtons(table, column, isUnderlaid && !now.isCovered, dot => jump($, trail.click(dot)))}
+      {rowId === now.holders.at(-1) && drawCards(table, column, now.columns)}
     </Box>
   )
 }
@@ -192,21 +189,20 @@ export const register: Register = on => {
     const bound = await next(e)
     search = ''
     carrier = new Carrier()
-    chat.endsInNotice = false
     jumper.cancel()
     reader.restart()
     settleSoon($)
     return bound
   })
 
-  // Nothing is drawn for the mod where the chat ends in one of Claude Code's notices
-  on('session.append', { door: ['prompt', 'command', 'response', 'tool-result', 'notice'] }, async ($, e, next) => {
+  // No row tells of a command's echo
+  on('session.append', { door: 'command' }, async ($, e, next) => {
+    const appended = await next(e)
     if (e.agentId === undefined) {
-      chat.endsInNotice = e.message.name === NOTICE
-      if (e.door === 'command') reader.grow()
+      reader.grow()
       settleSoon($)
     }
-    return next(e)
+    return appended
   })
 
   on('command.run', { command: 'outline' }, async ($, e) => {
@@ -263,15 +259,6 @@ export const register: Register = on => {
     return next(e)
   })
 
-  // Another mod's rows in the band are taken from the chat, and nothing tells how many
-  on('ui.render', { component: 'AbovePromptList', surface: 'terminal' }, async ($, e, next) => {
-    if (e.viewport?.isFullscreen) {
-      chat.isBandTaken = e.props.hasSurvey || e.props.rows.length > 0
-      settleSoon($)
-    }
-    return next(e)
-  })
-
   on('ui.render', { component: ROWS }, async ($, e, next) => {
     if (e.surface !== 'terminal' || !e.viewport?.isFullscreen) return next(e)
     chat.columns = e.viewport.columns
@@ -281,7 +268,6 @@ export const register: Register = on => {
 
     const row = await next(e)
     if (await read($, isHidden)) return row
-    const seen = e.props.onScreen
     const table = $.ui.resolve(e)
     const { Box } = table
     return (
@@ -289,7 +275,7 @@ export const register: Register = on => {
         {row}
         {/* Some rows are as wide as their text: the dots' place is counted from the chat's right edge */}
         <Box width={chat.columns - GUTTER} height={0} />
-        {seen && (await overlay($, table, rowIdOf(e), seen))}
+        {e.props.onScreen && (await overlay($, table, rowIdOf(e)))}
       </Box>
     )
   })
@@ -297,7 +283,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'Spinner', surface: 'terminal' }, async ($, e, next) => {
     const line = await next(e)
     const table = $.ui.resolve(e)
-    const held = (await read($, isHidden)) ? null : await overlay($, table, SPINNER, { first: 0, last: 0, of: 1 })
+    const held = (await read($, isHidden)) ? null : await overlay($, table, SPINNER)
     if (!held) return line
     const { Box } = table
     return (
@@ -309,9 +295,8 @@ export const register: Register = on => {
   })
 
   // At rest the dots are drawn here, as text selected across a chat row would copy
-  // them. Nothing here takes a click: under the pointer the row draws its buttons, and
-  // where its place is a guess the row draws them all the time, so that the two agree. So it
-  // does with a command's echo on screen: nothing here shows over a fill
+  // them. Nothing here takes a click: under the pointer the row draws its buttons. Nor
+  // does anything show over a fill: with a command's echo on screen the rows draw the dots too
   on('ui.render', { component: 'Underlay' }, async ($, e, next) => {
     isUnderlaid = true
     if (chat.isDetailed) {
@@ -326,7 +311,7 @@ export const register: Register = on => {
       settleSoon($)
     }
     const now = await read($, rail)
-    if (!now?.isUnderlaid || (await read($, isHidden))) return next(e)
+    if (!now || (await read($, isHidden))) return next(e)
     const column = columnOf(await read($, dots), await read($, onScreen), now)
     const table = $.ui.resolve(e)
     const { Box } = table

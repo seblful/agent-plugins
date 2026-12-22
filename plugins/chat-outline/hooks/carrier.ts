@@ -5,27 +5,23 @@ import { isCutAbove, isCutBelow } from './cut'
 export const SPINNER = 'Spinner' // the last thing in the chat while Claude works
 const OUTPUT = 'CommandOutput ' // how the id of a command's output starts
 const STARTING = 'placeholder' // the id of the row a prompt or a command has at first: it goes without a report
+const HOLDERS = 3 // rows: one scroll seldom takes more off the screen
 
 // What the band and the message rows tell of the chat
 type View = {
   isAtFoot: boolean
   isWorking?: boolean
-  endsInNotice?: boolean
   size?: string
   isEchoOnScreen?: boolean // a command's echo may be: its fill covers what is drawn above it
 }
 
 /**
- * Which row on screen carries the dots' buttons. Claude Code scrolls the chat for a
- * click on a button in the chat, not on what floats over it, so a row holds them, and
- * it has to know where on the screen it stands: one the screen cuts does, and at the
- * chat's foot the last one.
+ * Which rows on screen hold the dots' buttons. Claude Code scrolls the chat for a click
+ * on a button in the chat, not on what floats over it, so rows hold them: the lowest, as
+ * those under a row are painted over what it holds.
  */
 export class Carrier {
-  id = ''
-  isTopmost = false // its first row on screen is the chat's own; else its last is
-  isSure = false // the screen cuts it, or it is the chat's last; else rows may stand above it
-  lowest = '' // the last row on screen
+  holders: string[] = [] // the lowest last; none in a chat shorter than the screen
   isCovered = false // an echo's fill may lie over the underlay's dots
   private seen = new Map<string, OnScreen>() // from the top down, but for a row put in between
   private moved = new Set<string>() // the rows that changed place since `settle`
@@ -58,33 +54,23 @@ export class Carrier {
    * `topmost` is the message thought to be the first on screen: '' where the chat itself
    * starts there, undefined with none on screen. `size` is the window's.
    */
-  settle(topmost: string | undefined, view: View): void {
-    const { isAtFoot, isWorking = false, endsInNotice = false, size = this.size, isEchoOnScreen = false } = view
+  settle(topmost: string | undefined, { isAtFoot, isWorking = false, size = this.size, isEchoOnScreen = false }: View): void {
     if (this.moved.size > 0) this.track(isAtFoot !== this.wasAtFoot, size !== this.size || (this.hasRisen && !isAtFoot))
     this.wasAtFoot = isAtFoot
     this.size = size
-    // The last row comes first: those under a row are painted over what it holds. At
-    // its foot the chat has none cut below, though one may have gone without a report
+    // At its foot the chat has no row cut below, though one may have gone without a report
     const below = isAtFoot ? '' : this.below
-    const last = isAtFoot && isWorking ? SPINNER : below || ([...this.seen.keys()].at(-1) ?? '')
-    // With none cut, a row no mod is told of may stand at the top. At the foot the last row
-    // tells, unless Claude Code put a notice under it
-    const isEndKnown = isAtFoot && (isWorking || !endsInNotice)
-    const guess = !isEndKnown && this.seen.has(topmost ?? '') ? topmost : last
-    this.isCovered = isEchoOnScreen || [...this.seen.keys()].some(id => id.startsWith(OUTPUT))
-    this.lowest = last
-    // An echo under the row cut at the top is painted over its dots, so the last row takes them.
-    // Echoes under that one do not shift them: a box as tall as the chat never starts above it
-    if (this.isCovered && !below && this.above && last !== this.above) {
-      this.id = last
-      this.isTopmost = false
-      this.isSure = isEndKnown
+    const rows = [...this.seen.keys()]
+    const lowest = isAtFoot && isWorking ? SPINNER : below || rows.at(-1)
+    this.isCovered = isEchoOnScreen || rows.some(id => id.startsWith(OUTPUT))
+    if (!lowest || (!below && !this.above && topmost === '')) {
+      this.holders = []
       return
     }
-    const cut = below || this.above
-    this.id = cut || (topmost === '' ? '' : (guess ?? ''))
-    this.isTopmost = this.id === (cut ? this.above : topmost)
-    this.isSure = cut !== '' || isEndKnown
+    // The row cut at the top holds them too, as the lowest may have gone without a report. Where the
+    // rows draw the dots, so do those that will be the lowest, or the dots would blink as one leaves
+    const next = this.isCovered ? rows.filter(id => id !== lowest).slice(1 - HOLDERS) : []
+    this.holders = [...new Set([this.above, ...next, lowest])].filter(id => id !== '' && (id === lowest || this.seen.has(id)))
   }
 
   private track(hasFlipped: boolean, isFromTop: boolean): void {

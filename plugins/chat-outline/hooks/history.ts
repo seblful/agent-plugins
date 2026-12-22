@@ -8,7 +8,6 @@ type Content = string | readonly { text?: string }[]
 // The fields read of a transcript's line, any of which its Claude Code may not have written
 type Line = {
   type?: string
-  subtype?: string
   uuid?: string
   parentUuid?: string | null
   logicalParentUuid?: string | null // across a compaction, where the other is null
@@ -17,8 +16,6 @@ type Line = {
   message?: { role?: string; content?: Content }
   attachment?: { type?: string; prompt?: Content; origin?: { kind?: string } }
 }
-
-export const NOTICE = 'informational' // the kind of system line that no mod is told of when it is drawn
 
 // The rest are logs, some under the id of the message they are about
 const CHAT_LINES = new Set(['user', 'assistant', 'system', 'attachment'])
@@ -42,7 +39,6 @@ function messageOf({ uuid = '', isMeta, message, attachment }: Line): Message | 
  * compaction, and the prompts sent while Claude worked: the message list has neither.
  */
 export class History {
-  endsInNotice = false
   // `before` is the line ahead of it in the file: some parents were never written
   private entries = new Map<string, { parent: string; before: string; message: Message | null }>()
   private latest = ''
@@ -75,7 +71,6 @@ export class History {
       return // blank, or half written
     }
     if (!line?.uuid || line.isSidechain || !CHAT_LINES.has(line.type ?? '')) return
-    if (line.type !== 'attachment') this.endsInNotice = line.subtype === NOTICE
     const parent = line.parentUuid ?? line.logicalParentUuid ?? ''
     this.entries.set(line.uuid, { parent, before: this.latest, message: messageOf(line) })
     this.latest = line.uuid

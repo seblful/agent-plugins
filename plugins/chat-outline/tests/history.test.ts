@@ -23,10 +23,3 @@ test('a transcript that is broken, in a circle or of another chat ends the way b
   history.add('null\n{"type":"user","uu\n')
   expect(history.chat(CHAT.slice(0, 2))).toHaveLength(2)
 })
-
-test('a transcript tells whether the chat ends in a notice', () => {
-  const notice = { type: 'system', subtype: 'informational', uuid: 'n1', parentUuid: 'a3' }
-  // An attachment is not drawn
-  expect(historyOf([...COMPACTED, notice, { type: 'attachment', uuid: 'date', parentUuid: 'n1' }]).endsInNotice).toBe(true)
-  expect(historyOf([...COMPACTED, notice, line('user', 'u4', 'n1', 'on')]).endsInNotice).toBe(false)
-})

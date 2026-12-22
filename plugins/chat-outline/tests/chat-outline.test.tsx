@@ -43,7 +43,6 @@ function engine(on: On, chat = () => CHAT, { stored = {}, after = () => undefine
   on('session.load', () => ({ skip: 'the kit has one session' }))
   on('ui.render', { component: 'Underlay' }, () => ({ type: 'Box', props: {}, children: [] }))
   on('ui.render', { component: 'AbovePrompt' }, () => ({ type: 'engine', ref: 0 }))
-  on('ui.render', { component: 'AbovePromptList' }, () => ({ type: 'engine', ref: 0 }))
   return { asked, clock }
 }
 
@@ -80,15 +79,6 @@ async function band($: Kit, maxRows: number, view: { agentId?: string; isScrolle
   await ui.unmount()
 }
 
-/** Draws the band's list: another mod's row in it, or none. */
-async function bandList($: Kit, isTaken: boolean, surface: 'terminal' | 'desktop' = 'terminal') {
-  const rows = isTaken ? [{ plugin: 'other', tree: { type: 'Text' as const, props: {}, children: ['a row'] } }] : []
-  const scroll = { offset: 0, bodyRows: 1 }
-  const props = { rows, hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 1, bodyColumns: 145, scroll, view: {} }
-  const ui = await $.ui.mount({ ...SITE, surface, component: 'AbovePromptList', requestId: 'band', viewport: { ...WINDOW, isFullscreen: true }, props })
-  await ui.unmount()
-}
-
 const FOOT = {}
 const SCROLLED = { isScrolledBack: true }
 
@@ -112,7 +102,7 @@ async function resting($: Kit): Promise<string> {
   return (await underlay($)).glyphs
 }
 
-/** What a click finds on this row: a button per dot, the chat row the first is on, and where from this row the chat is. */
+/** What a click finds on this row: a button per dot, the chat row the first is on, and how far from this row the box over the chat is put. */
 async function buttons($: Kit, rowId: string, onScreen: OnScreen) {
   const ui = await mount($, rowId, onScreen)
   const chat = await ui.find({ key: 'chat' })
@@ -120,7 +110,7 @@ async function buttons($: Kit, rowId: string, onScreen: OnScreen) {
   const found = await ui.findAll({ type: 'Button' })
   await ui.unmount()
   const labels = found.filter(({ props }) => !String(props.key).startsWith('empty-')).map(({ props }) => props.label)
-  return { chat: { top: chat?.props.top, bottom: chat?.props.bottom }, top: strip?.props.top, labels }
+  return { chat: chat?.props.top, top: strip?.props.top, labels }
 }
 
 /** Whether the row's buttons are blank until the pointer is on them. */
@@ -174,25 +164,25 @@ test('one prompt alone gets no dots', async ($, on) => {
 })
 
 // The chat has 10 rows here, so three dots start on its fourth
-test('the row at an edge of the screen holds the buttons, in the middle of the screen', async ($, on) => {
+// and the box they are in is put above it from any row on screen: the terminal holds it at the top
+test('the lowest row holds the buttons, and so does one the screen cuts at the top', async ($, on) => {
   const { clock } = engine(on)
   const labels = ['first prompt with two lines', 'second prompt', 'third prompt']
   await band($, 1)
   await draw($, { u1: null, a1: TOP_CUT, u2: WHOLE })
   await clock.advance(SETTLED)
-  expect(await buttons($, 'a1', TOP_CUT)).toEqual({ chat: { top: 4 }, top: 3, labels })
-  expect((await buttons($, 'u2', WHOLE)).labels).toEqual([])
+  expect(await buttons($, 'a1', TOP_CUT)).toEqual({ chat: -20, top: 3, labels })
+  expect(await buttons($, 'u2', WHOLE)).toEqual({ chat: -20, top: 3, labels })
   expect(await underlay($)).toEqual({ top: 3, left: WINDOW.columns - 2, glyphs: '●●○' })
 
-  // The last row comes first where the screen cuts it: no row is painted over its card
   await band($, 1, SCROLLED)
   await draw($, { a1: null, u2: WHOLE, a2: END_CUT })
   await clock.advance(SETTLED)
-  expect(await buttons($, 'a2', END_CUT)).toEqual({ chat: { bottom: 4 }, top: 3, labels })
+  expect(await buttons($, 'a2', END_CUT)).toEqual({ chat: -20, top: 3, labels })
   expect((await buttons($, 'u2', WHOLE)).labels).toEqual([])
 })
 
-test('with no row cut, the last row holds the buttons at the foot, and the message at the top elsewhere', async ($, on) => {
+test('with no row cut, the last row holds the buttons', async ($, on) => {
   const { clock } = engine(on)
   await band($, 1, SCROLLED)
   await draw($, { u1: null, a1: null, u2: WHOLE, a2: END_CUT })
@@ -203,39 +193,16 @@ test('with no row cut, the last row holds the buttons at the foot, and the messa
   await band($, 1)
   await draw($, { u3: WHOLE, a3: WHOLE })
   await clock.advance(SETTLED)
-  expect(await buttons($, 'a3', WHOLE)).toMatchObject({ chat: { bottom: 0 }, top: 3 })
+  expect(await buttons($, 'a3', WHOLE)).toMatchObject({ chat: -20, top: 3 })
   expect((await buttons($, 'u3', WHOLE)).labels).toEqual([])
   expect(await resting($)).toBe('○○●')
 
   await band($, 1, SCROLLED)
   await draw($, { u3: null, a3: null, u2: WHOLE, a2: WHOLE })
   await clock.advance(SETTLED)
-  expect((await buttons($, 'u2', WHOLE)).labels).toHaveLength(3)
-  // A tool's row may stand above u2: what the underlay drew might not match the buttons
-  expect(await resting($)).toBe('')
-  expect(await areWaiting($, 'u2', WHOLE)).toBe(false)
-})
-
-test("another mod's rows above the prompt leave the last row's place a guess, not the first's", async ($, on) => {
-  const { clock } = engine(on)
-  const drawn = async (rows: Record<string, OnScreen | null>, isTaken: boolean) => {
-    await bandList($, isTaken)
-    await draw($, rows)
-    await clock.advance(SETTLED)
-    return resting($)
-  }
-  await band($, 1, SCROLLED)
-  expect(await drawn({ a1: TOP_CUT, u2: WHOLE }, true)).toBe('●●○')
-  expect(await drawn({ a1: null, a2: END_CUT }, true)).toBe('')
-  expect((await buttons($, 'a2', END_CUT)).labels).toHaveLength(3)
-  expect(await drawn({}, false)).toBe('○●○')
-  await bandList($, true, 'desktop') // the desktop app's band takes nothing from this chat
-  await clock.advance(SETTLED)
+  expect((await buttons($, 'a2', WHOLE)).labels).toHaveLength(3)
+  expect((await buttons($, 'u2', WHOLE)).labels).toEqual([])
   expect(await resting($)).toBe('○●○')
-  // A row that fills the screen is cut at both ends
-  const filling = { first: 2, last: 9, of: 20 }
-  expect(await drawn({ u2: null, a2: filling }, true)).toBe('○●○')
-  expect(await buttons($, 'a2', filling)).toMatchObject({ chat: { top: 2 - 1 }, top: 3 })
 })
 
 test('the buttons show under the pointer alone, or always where nothing else draws the dots', async ($, on) => {
@@ -443,12 +410,11 @@ test('off the fullscreen layout there are no dots, and /outline says what it nee
 test('the dots stay in the middle of the chat, whatever its height', async ($, on) => {
   const { clock } = engine(on)
   await draw($, { a1: TOP_CUT })
-  // Scrolled up, the chat's first row goes to the pinned prompt, and no dot moves for it
-  for (const [maxRows, view, height, pinned] of [[1, FOOT, 10, 0], [5, FOOT, 14, 0], [5, SCROLLED, 14, 1]] as const) {
+  for (const [maxRows, view, height] of [[1, FOOT, 10], [5, FOOT, 14], [5, SCROLLED, 14]] as const) {
     await band($, maxRows, view)
     await clock.advance(SETTLED)
     const offset = Math.floor((height - 3) / 2)
-    expect(await buttons($, 'a1', TOP_CUT)).toMatchObject({ chat: { top: 4 - pinned }, top: offset })
+    expect(await buttons($, 'a1', TOP_CUT)).toMatchObject({ chat: -2 * height, top: offset })
     expect((await underlay($)).top).toBe(offset)
   }
 })
@@ -630,7 +596,6 @@ test('the last thing in the chat holds the cards: what stands under a row is pai
   expect((await buttons($, 'a1', TOP_CUT)).labels).toHaveLength(3)
   expect(await cardsIn(await mount($, 'a1', TOP_CUT))).toEqual([])
   expect(await cardsIn(await mount($, 'a2', WHOLE))).toEqual(cards)
-  expect((await buttons($, 'a2', WHOLE)).chat).toEqual({ bottom: 0 })
   expect(await cardsIn(await spinner())).toEqual([])
 
   await band($, 1, FOOT, true)
@@ -717,15 +682,15 @@ test('a chat resumed with command output alone on screen has its dots', async ($
   expect(await resting($)).toBe('○○○')
 })
 
-test("a command's echo on screen has the row draw the dots: its gray would hide those of the underlay", async ($, on) => {
+test("a command's echo on screen has the rows draw the dots too: its gray hides those of the underlay", async ($, on) => {
   const { clock } = engine(on, () => [...CHAT.slice(0, 2), echo('c1'), ...CHAT.slice(2)])
   await band($, 1)
   await draw($, { u1: null, a1: TOP_CUT, u2: WHOLE })
   await clock.advance(SETTLED)
-  expect(await resting($)).toBe('')
+  expect(await resting($)).toBe('●●○')
   expect(await areWaiting($, 'u2', WHOLE)).toBe(false)
+  expect(await areWaiting($, 'a1', TOP_CUT)).toBe(false)
   expect((await buttons($, 'u2', WHOLE)).labels).toHaveLength(3)
-  expect((await buttons($, 'a1', TOP_CUT)).labels).toEqual([])
 
   // The echo has left the screen
   await draw($, { a1: null, u2: TOP_CUT })

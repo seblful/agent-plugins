@@ -16,7 +16,6 @@ export type Source = {
 /** Keeps the trail in step with the session: its message list, and what only its transcript holds. */
 export class Reader {
   revision = 0 // of the trail: it grows with each change made here
-  endsInNotice = false // the chat does, as its transcript was last read
   private isStale = false // the message list has grown
   private head = '' // its first row: all before it is read from the transcript
   private reads = 0 // of the message list, so far
@@ -100,7 +99,6 @@ export class Reader {
     }
     if (own !== this.recalls) return false // another conversation has come
     this.trail.recall(history)
-    this.endsInNotice = history.endsInNotice
     this.revision += 1
     return true
   }
