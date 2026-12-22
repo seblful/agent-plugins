@@ -1,6 +1,6 @@
 # Seblful Coding Assistant Workflows
 
-Workflows for Claude Code, Codex, and OpenCode: Agent Skills for reviewing, debugging, and refactoring code, plus mods for Claude Code itself. Claude Code and Codex install them as a plugin marketplace; OpenCode uses the skill directories directly.
+Workflows for Claude Code, Codex, and OpenCode: Agent Skills for reviewing, debugging, and refactoring code and the LLM agents you build, plus mods for Claude Code itself. Claude Code and Codex install them as a plugin marketplace; OpenCode uses the skill directories directly.
 
 > **⚠️ Important:** Make sure you trust a plugin before installing, updating, or using it. Anthropic does not control what MCP servers, files, or other software are included in plugins and cannot verify that they will work as intended or that they won't change. See each plugin's source for more information.
 
@@ -14,6 +14,7 @@ Add the marketplace, then install the plugins you want:
 /plugin marketplace add seblful/agent-plugins
 /plugin install code@agent-plugins
 /plugin install languages@agent-plugins
+/plugin install agents@agent-plugins
 /plugin install ops@agent-plugins
 /plugin install agent-rows@agent-plugins
 /plugin install chat-outline@agent-plugins
@@ -32,6 +33,7 @@ claude plugin update code@agent-plugins
 codex plugin marketplace add seblful/agent-plugins
 codex plugin add code@agent-plugins
 codex plugin add languages@agent-plugins
+codex plugin add agents@agent-plugins
 codex plugin add ops@agent-plugins
 ```
 
@@ -61,6 +63,7 @@ Any codebase, in any language. To choose between the sweeps, ask **would the fix
 | --- | --- | --- |
 | **Implementations** — inside a body, callers unaffected | `code-sweep` | `code-smells` |
 | **Interfaces and seams** — the shape callers see | `refactor-interfaces` | `codebase-design` |
+| **Layout** — which folder, package, or app code lives in | `restructure` | `codebase-design` |
 | **Docs** — the markdown a human reads | `docs-sweep` | `writing-docs` |
 
 - **code-reviewer** (skill; Claude agent) — reviews one diff, branch, or pull request and ends in SHIP or CHANGES NEEDED.
@@ -68,7 +71,8 @@ Any codebase, in any language. To choose between the sweeps, ask **would the fix
 - **code-sweep** (skill) — lists verified defects by severity, then applies the ones you approve.
 - **code-smells** (skill) — the catalog of defects, and of false positives to suppress.
 - **refactor-interfaces** (skill) — draws up to five redesigns as an HTML report. **It commits the ones you pick**, one commit each, and never pushes.
-- **codebase-design** (skill) — the vocabulary for designing deep modules.
+- **restructure** (skill) — audits where code lives and what depends on what, plans the change in stages, from a few moves to a rewrite, then applies the stages you approve.
+- **codebase-design** (skill) — the vocabulary for designing deep modules and laying out a repo.
 - **docs-sweep** (skill) — plans what to cut, split, merge, or delete in your docs, then applies what you approve.
 - **writing-docs** (skill) — the rules for a short, focused doc.
 - **update-from-template** (skill) — pulls the latest [Copier](https://copier.readthedocs.io/) template changes into a project, or adopts a template in one that has none. Needs `uvx`, `pipx`, or a global Copier, and a clean git tree.
@@ -76,11 +80,19 @@ Any codebase, in any language. To choose between the sweeps, ask **would the fix
 
 ### languages
 
-How the principles in `code` are written in one language. The stack each skill names is a default for new projects; a project's own choices outrank it. Installs `code` with it in Claude Code.
+How the principles in `code` are written in one language or framework. The stack each skill names is a default for new projects; a project's own choices outrank it. Installs `code` with it in Claude Code.
 
 - **python-code** (skill) — types, boundaries, errors, async, and pytest, on uv, ruff, and ty.
 - **typescript-code** (skill) — strict compiler settings, types that narrow, promises, and Vitest.
+- **react-code** (skill) — where state lives, effects, loading and failure, focus, and component tests.
 - **python-notebooks** (skill) — Jupyter notebooks that survive Restart & Run All.
+
+### agents
+
+For the LLM agents and assistants you build, in any framework. It reviews your application, not Claude Code's own setup.
+
+- **harness-review** (skill) — finds why an agent loops, repeats itself, or acts wrongly, from its code and a trace of a real run, says what to remove, then applies what you approve. It makes no paid model call unless you ask.
+- **agent-design** (skill) — the vocabulary and catalog: what the model should decide, what code should, and which worries to suppress.
 
 ### ops
 

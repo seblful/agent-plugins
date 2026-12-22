@@ -1,0 +1,13 @@
+{
+  "name": "agents",
+  "version": "0.1.0",
+  "description": "Tools for building LLM agents and assistants, in any framework — reviewing the harness around the model for what the prompt, the tools, and the code each decide, what context each call gets, and how state changes, from the code and from traces of real runs. The review changes nothing until you approve, and pairs with the reference skill that defines its vocabulary.",
+  "author": {
+    "name": "Aliaksei Chymba",
+    "email": "alesha.chimba@gmail.com"
+  },
+  "homepage": "https://github.com/seblful/agent-plugins",
+  "repository": "https://github.com/seblful/agent-plugins",
+  "license": "MIT",
+  "keywords": ["llm-agents", "agent-harness", "harness-review", "agent-design", "prompts", "tool-design", "context-engineering", "agent-state", "traces", "evals"]
+}

@@ -22,7 +22,7 @@ Review the change you were given as a staff engineer would: find what will break
 
 ## Phase 2 — Prepare
 
-1. **Load the catalogs.** The `code-smells` skill — its *Not a finding* lists apply to every review — plus the language skill for each language in the change when it is installed (`python-code`, `typescript-code`).
+1. **Load the catalogs.** The `code-smells` skill — its *Not a finding* lists apply to every review — plus the language skill for each language in the change when it is installed (`python-code`, `typescript-code`, `react-code`).
 2. **Read the task or spec** — a review without intent checks style, not correctness.
 3. **Read the tests first** — they show what the author thinks the change does, and what it leaves unproven.
 4. **Read the neighbouring code** — the project's conventions decide what is idiomatic here, not your preference.
@@ -88,5 +88,5 @@ Leave out a severity with no findings.
 1. **Never return SHIP while a Critical finding stands.**
 2. **Every Critical and Important finding names its fix.**
 3. **Say what goes wrong, not "cleaner"** — the input that fails, the reader who is misled.
-4. **Review what you were given; don't start a sweep.** Codebase-wide defects belong to `/code-sweep`, interface redesign to `/refactor-interfaces`, docs the change outdated to `/docs-sweep` — name the destination in the report.
+4. **Review what you were given; don't start a sweep.** Codebase-wide defects belong to `/code-sweep`, interface redesign to `/refactor-interfaces`, folder layout to `/restructure`, docs the change outdated to `/docs-sweep` — name the destination in the report.
 5. **Don't delegate.** A finding that needs a security audit, a measurement, or new tests is a recommendation; orchestration belongs to whatever invoked you.
