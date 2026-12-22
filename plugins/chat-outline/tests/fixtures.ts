@@ -19,6 +19,9 @@ export const CHAT = [
   row('a3', 'assistant', 'reply three'),
 ]
 
+/** What Claude Code keeps of a command a person ran. */
+export const echo = (uuid: string) => row(uuid, 'user', '<command-name>/plugin</command-name>\n<command-message>plugin</command-message>')
+
 /** A line of the transcript; those after it name it as their parent. */
 export function line(type: 'user' | 'assistant', uuid: string, parentUuid: string | null, content: unknown, more = {}) {
   return { type, uuid, parentUuid, message: { role: type, content }, ...more }

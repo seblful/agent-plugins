@@ -38,6 +38,11 @@ export class Reader {
     if (prompt !== undefined) this.unplaced.set(rowId, { text: prompt, tries: 0 })
   }
 
+  /** The message list has grown by what no row tells of: a command's echo. */
+  grow(): void {
+    this.isStale = true
+  }
+
   /** Another conversation has come, or the same one changed. */
   restart(): void {
     this.asked.clear()

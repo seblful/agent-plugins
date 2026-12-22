@@ -24,7 +24,7 @@ type Row = RenderInput<(typeof ROWS)[number], 'terminal'>
 
 const dots = atom({ plugin: 'chat-outline', key: 'dots' } as const, [], { shape: 'dots-3' }) // those drawn
 const onScreen = atom({ plugin: 'chat-outline', key: 'onScreen' } as const, null, { shape: 'span-1' })
-const rail = atom({ plugin: 'chat-outline', key: 'rail' } as const, null, { shape: 'rail-4' })
+const rail = atom({ plugin: 'chat-outline', key: 'rail' } as const, null, { shape: 'rail-5' })
 const isHidden = atom({ plugin: 'chat-outline', key: 'isHidden' } as const, false, { shape: 'isHidden-1' })
 
 // This load's own: a reload starts them over
@@ -65,13 +65,13 @@ function chatRows(): number {
 }
 
 function railNow(): Rail | null {
-  const { id, isTopmost, isSure, lowest } = carrier
+  const { id, isTopmost, isSure, isCovered, lowest } = carrier
   if (!id || trail.dots.length < 2 || chat.isAgentViewed || chat.isDetailed) return null
   // Counted from the chat's end, a row's place is off by what stands in the band
   const isPlaceSure = isSure && (isTopmost || !chat.isBandTaken)
   // Scrolled up, the chat's first row goes to the prompt Claude Code pins there
   const pinned = chat.isScrolledBack ? 1 : 0
-  return { id, isTopmost, isSure: isPlaceSure, height: chatRows(), from, pinned, columns: chat.columns, cards: lowest }
+  return { id, isTopmost, isUnderlaid: isPlaceSure && !isCovered, height: chatRows(), from, pinned, columns: chat.columns, cards: lowest }
 }
 
 async function settle($: EngineInterface): Promise<void> {
@@ -81,7 +81,12 @@ async function settle($: EngineInterface): Promise<void> {
     await update($, dots, () => trail.matching(search))
     saved = revision
   }
-  carrier.settle(trail.top(), { ...chat, isAtFoot: !chat.isScrolledBack, size: `${chat.columns}x${chat.windowRows}` })
+  carrier.settle(trail.top(), {
+    ...chat,
+    isAtFoot: !chat.isScrolledBack,
+    size: `${chat.columns}x${chat.windowRows}`,
+    isEchoOnScreen: trail.isEchoOnScreen(),
+  })
   const span = trail.settle()
   from = openFrom(trail.matching(search), span, chatRows(), from)
   // A write redraws the rows, and a row drawn settles again: an equal one would never end
@@ -163,7 +168,7 @@ async function overlay($: EngineInterface, table: Table, rowId: string, seen: On
   const { Box } = table
   return (
     <Box key="chat" position="absolute" {...(isFromTop ? { top: seen.first - now.pinned } : { bottom: seen.of - 1 - seen.last })} right={0} width={0} height={now.height}>
-      {rowId === now.id && drawButtons(table, column, isUnderlaid && now.isSure, dot => jump($, trail.click(dot)))}
+      {rowId === now.id && drawButtons(table, column, isUnderlaid && now.isUnderlaid, dot => jump($, trail.click(dot)))}
       {rowId === now.cards && drawCards(table, column, now.columns)}
     </Box>
   )
@@ -198,6 +203,7 @@ export const register: Register = on => {
   on('session.append', { door: ['prompt', 'command', 'response', 'tool-result', 'notice'] }, async ($, e, next) => {
     if (e.agentId === undefined) {
       chat.endsInNotice = e.message.name === NOTICE
+      if (e.door === 'command') reader.grow()
       settleSoon($)
     }
     return next(e)
@@ -304,7 +310,8 @@ export const register: Register = on => {
 
   // At rest the dots are drawn here, as text selected across a chat row would copy
   // them. Nothing here takes a click: under the pointer the row draws its buttons, and
-  // where its place is a guess the row draws them all the time, so that the two agree
+  // where its place is a guess the row draws them all the time, so that the two agree. So it
+  // does with a command's echo on screen: nothing here shows over a fill
   on('ui.render', { component: 'Underlay' }, async ($, e, next) => {
     isUnderlaid = true
     if (chat.isDetailed) {
@@ -319,7 +326,7 @@ export const register: Register = on => {
       settleSoon($)
     }
     const now = await read($, rail)
-    if (!now?.isSure || (await read($, isHidden))) return next(e)
+    if (!now?.isUnderlaid || (await read($, isHidden))) return next(e)
     const column = columnOf(await read($, dots), await read($, onScreen), now)
     const table = $.ui.resolve(e)
     const { Box } = table

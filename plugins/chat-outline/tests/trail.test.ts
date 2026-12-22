@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { Trail } from '../hooks/trail'
 import type { Dot } from '../types'
-import { CHAT, COMPACTED, END_CUT, historyOf, idsOf, LISTED, row, TOP_CUT, WHOLE } from './fixtures'
+import { CHAT, COMPACTED, echo, END_CUT, historyOf, idsOf, LISTED, row, TOP_CUT, WHOLE } from './fixtures'
 
 test('dots from before a compaction and of prompts sent mid-turn come from the transcript', () => {
   const trail = new Trail()
@@ -153,4 +153,36 @@ test('a skill command, whose row never reports, does not hold the steps up', () 
   // Scrolled down again, away from it
   trail.report('a2', TOP_CUT)
   expect(up()).toBe('u2')
+})
+
+test('an echo of a command counts as on screen where the rows that report leave room for it', () => {
+  const trail = new Trail()
+  const result = row('t2', 'user', '', { toolResults: [{ tool_use_id: 't', text: 'ok', isError: false, result: 'ok' }] })
+  trail.load([...CHAT.slice(0, 2), echo('c1'), ...CHAT.slice(2, 4), result, echo('c2'), ...CHAT.slice(4)])
+  expect(trail.isEchoOnScreen()).toBe(true) // no message is on screen: nothing tells
+
+  trail.report('a1', END_CUT)
+  expect(trail.isEchoOnScreen()).toBe(false)
+  trail.report('a1', TOP_CUT)
+  expect(trail.isEchoOnScreen()).toBe(true)
+  trail.report('u2', WHOLE)
+  expect(trail.isEchoOnScreen()).toBe(true)
+
+  trail.report('a1', null)
+  trail.report('u2', TOP_CUT)
+  trail.report('a2', END_CUT)
+  expect(trail.isEchoOnScreen()).toBe(false)
+  trail.report('a2', WHOLE) // a tool's row stands between the two
+  expect(trail.isEchoOnScreen()).toBe(true)
+})
+
+test('skill commands and shell lines have an echo too', () => {
+  for (const text of ['<bash-input>ls</bash-input>', '<command-message>init</command-message>\n<command-name>/init</command-name>']) {
+    const trail = new Trail()
+    trail.load([...CHAT.slice(0, 2), row('c1', 'user', text), ...CHAT.slice(2)])
+    trail.report('u2', WHOLE)
+    expect(trail.isEchoOnScreen()).toBe(true)
+    trail.report('u2', TOP_CUT)
+    expect(trail.isEchoOnScreen()).toBe(false)
+  }
 })

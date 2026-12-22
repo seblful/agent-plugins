@@ -9,7 +9,7 @@ export type Span = { first: number; last: number }
 export type Rail = {
   id: string
   isTopmost: boolean // it stands at the chat's first row; else at its last
-  isSure: boolean // else its place is a guess, and the row draws the dots itself
+  isUnderlaid: boolean // the underlay draws the dots at rest; else the row does, as its place is a guess or a fill may cover them
   height: number // the chat's, in rows
   from: number // the first dot with a row of its own, where they do not all fit
   pinned: number // rows of it that the pinned prompt takes

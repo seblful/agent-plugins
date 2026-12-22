@@ -2,7 +2,7 @@ import type { OnScreen, SessionMessage } from 'claude-code'
 import type { TestBody } from 'claude-code/testing'
 import { expect, mock, test } from 'claude-code/testing'
 
-import { CHAT, COMPACTED, END_CUT, fileOf, LISTED, row, TOP_CUT, WHOLE } from './fixtures'
+import { CHAT, COMPACTED, echo, END_CUT, fileOf, LISTED, row, TOP_CUT, WHOLE } from './fixtures'
 
 type On = Parameters<typeof mock.clock>[0]
 type Kit = Parameters<TestBody>[0]
@@ -715,6 +715,23 @@ test('a chat resumed with command output alone on screen has its dots', async ($
   await clock.advance(SETTLED)
   expect((await buttons($, 'notice', WHOLE)).labels).toHaveLength(3)
   expect(await resting($)).toBe('○○○')
+})
+
+test("a command's echo on screen has the row draw the dots: its gray would hide those of the underlay", async ($, on) => {
+  const { clock } = engine(on, () => [...CHAT.slice(0, 2), echo('c1'), ...CHAT.slice(2)])
+  await band($, 1)
+  await draw($, { u1: null, a1: TOP_CUT, u2: WHOLE })
+  await clock.advance(SETTLED)
+  expect(await resting($)).toBe('')
+  expect(await areWaiting($, 'u2', WHOLE)).toBe(false)
+  expect((await buttons($, 'u2', WHOLE)).labels).toHaveLength(3)
+  expect((await buttons($, 'a1', TOP_CUT)).labels).toEqual([])
+
+  // The echo has left the screen
+  await draw($, { a1: null, u2: TOP_CUT })
+  await clock.advance(SETTLED)
+  expect(await resting($)).toBe('○●○')
+  expect(await areWaiting($, 'u2', TOP_CUT)).toBe(true)
 })
 
 test('a transcript read while the dots are written is drawn too', async ($, on) => {

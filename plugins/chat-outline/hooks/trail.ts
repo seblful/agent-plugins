@@ -11,6 +11,8 @@ const STRIDE = 40 // rows: those further off are seldom still drawn
 const SKILL_COMMAND = /^<command-message>.*?<command-name>(.*?)<\/command-name>(?:\s*<command-args>(.*?)<\/command-args>)?/s
 // What Claude Code writes under the user's role: `<bash-input>`, `<task-notification>`
 const HARNESS_ROW = /^(<[a-z]+(-[a-z]+)+[\s>]|\[Request interrupted|This session is being continued from a previous conversation)/
+// Drawn with a fill as wide as the chat, and no mod is told of it: a command's, a skill's, a shell line's
+const ECHO = /^<(command-name|command-message|bash-input)>/
 const PASTE_TAG = /<\/?pasted_content\b[^>]*>/g
 
 function promptText(row: Omit<Message, 'uuid'>): string {
@@ -32,6 +34,8 @@ export class Trail {
   visited = '' // the prompt last jumped to: a click on its dot goes on to the answer
   private texts: string[] = [] // each prompt whole, in lower case, to search in
   private rows: string[] = []
+  private echoes = new Set<number>() // the rows that are the echo of a command
+  private silent = new Set<number>() // those that never report: echoes, tool calls and their results
   private listed: readonly Message[] = []
   private older: readonly Message[] = [] // from before the first one listed
   // Prompts sent while Claude worked, which the message list leaves out, each with
@@ -67,6 +71,8 @@ export class Trail {
     this.dots = []
     this.texts = []
     this.rows = []
+    this.echoes.clear()
+    this.silent.clear()
     this.places.clear()
     for (const message of this.older) this.addMessage(message)
     this.addLate('')
@@ -79,11 +85,16 @@ export class Trail {
   private addMessage(message: Message): void {
     const id = message.uuid ?? ''
     const dot = this.dots.at(-1)
-    if (dot && message.role === 'assistant' && message.text.trim()) {
+    const prompt = promptText(message)
+    const isAnswer = message.role === 'assistant' && message.text.trim() !== ''
+    const isEcho = message.role === 'user' && ECHO.test(message.text.trim())
+    if (isEcho) this.echoes.add(this.rows.length)
+    if (isEcho || (!prompt && !isAnswer)) this.silent.add(this.rows.length)
+    if (dot && isAnswer) {
       dot.answer = id
       dot.reply = opening(message.text)
     }
-    this.add(id, promptText(message))
+    this.add(id, prompt)
   }
 
   /** Forgets what is on screen and what was added, and gives up the placed prompts: another conversation may not hold them. */
@@ -208,6 +219,23 @@ export class Trail {
     }
     this.last = { first: this.dotAt(first), last: this.dotAt(last) }
     return this.last
+  }
+
+  /** Whether a command's echo may be on screen: none reports, so the rows around it tell. */
+  isEchoOnScreen(): boolean {
+    const latest = this.latest()
+    if (latest === undefined) return this.echoes.size > 0
+    const first = this.edge(latest, -1)
+    const last = this.edge(latest, 1)
+    for (let row = first; row <= last; row++) if (this.echoes.has(row)) return true
+    const isCut = (row: number, isCutThere: typeof isCutAbove) => isCutThere(this.seen.get(this.rows[row] ?? ''))
+    return (!isCut(first, isCutAbove) && this.isEchoNext(first, -1)) || (!isCut(last, isCutBelow) && this.isEchoNext(last, 1))
+  }
+
+  /** Whether an echo comes next to this row, ahead of the next one that reports. */
+  private isEchoNext(from: number, step: 1 | -1): boolean {
+    for (let row = from + step; this.silent.has(row); row += step) if (this.echoes.has(row)) return true
+    return false
   }
 
   private isShown(rowId: string): boolean {

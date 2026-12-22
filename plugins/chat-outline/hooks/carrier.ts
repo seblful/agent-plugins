@@ -3,9 +3,17 @@ import type { OnScreen } from 'claude-code'
 import { isCutAbove, isCutBelow } from './cut'
 
 export const SPINNER = 'Spinner' // the last thing in the chat while Claude works
+const OUTPUT = 'CommandOutput ' // how the id of a command's output starts
+const STARTING = 'placeholder' // the id of the row a prompt or a command has at first: it goes without a report
 
 // What the band and the message rows tell of the chat
-type View = { isAtFoot: boolean; isWorking?: boolean; endsInNotice?: boolean; size?: string }
+type View = {
+  isAtFoot: boolean
+  isWorking?: boolean
+  endsInNotice?: boolean
+  size?: string
+  isEchoOnScreen?: boolean // a command's echo may be: its fill covers what is drawn above it
+}
 
 /**
  * Which row on screen carries the dots' buttons. Claude Code scrolls the chat for a
@@ -18,6 +26,7 @@ export class Carrier {
   isTopmost = false // its first row on screen is the chat's own; else its last is
   isSure = false // the screen cuts it, or it is the chat's last; else rows may stand above it
   lowest = '' // the last row on screen
+  isCovered = false // an echo's fill may lie over the underlay's dots
   private seen = new Map<string, OnScreen>() // from the top down, but for a row put in between
   private moved = new Set<string>() // the rows that changed place since `settle`
   private added = new Set<string>() // those of them not known before
@@ -29,6 +38,7 @@ export class Carrier {
   private below = '' // the row cut at the bottom
 
   report(id: string, seen: OnScreen | null): void {
+    if (id === STARTING) return
     const was = this.seen.get(id)
     // A row drawn again where it stood says nothing of a scroll
     if (seen ? was?.first === seen.first && was.last === seen.last && was.of === seen.of : !was) return
@@ -48,7 +58,8 @@ export class Carrier {
    * `topmost` is the message thought to be the first on screen: '' where the chat itself
    * starts there, undefined with none on screen. `size` is the window's.
    */
-  settle(topmost: string | undefined, { isAtFoot, isWorking = false, endsInNotice = false, size = this.size }: View): void {
+  settle(topmost: string | undefined, view: View): void {
+    const { isAtFoot, isWorking = false, endsInNotice = false, size = this.size, isEchoOnScreen = false } = view
     if (this.moved.size > 0) this.track(isAtFoot !== this.wasAtFoot, size !== this.size || (this.hasRisen && !isAtFoot))
     this.wasAtFoot = isAtFoot
     this.size = size
@@ -60,11 +71,20 @@ export class Carrier {
     // tells, unless Claude Code put a notice under it
     const isEndKnown = isAtFoot && (isWorking || !endsInNotice)
     const guess = !isEndKnown && this.seen.has(topmost ?? '') ? topmost : last
+    this.isCovered = isEchoOnScreen || [...this.seen.keys()].some(id => id.startsWith(OUTPUT))
+    this.lowest = last
+    // An echo under the row cut at the top is painted over its dots, so the last row takes them.
+    // Echoes under that one do not shift them: a box as tall as the chat never starts above it
+    if (this.isCovered && !below && this.above && last !== this.above) {
+      this.id = last
+      this.isTopmost = false
+      this.isSure = isEndKnown
+      return
+    }
     const cut = below || this.above
     this.id = cut || (topmost === '' ? '' : (guess ?? ''))
     this.isTopmost = this.id === (cut ? this.above : topmost)
     this.isSure = cut !== '' || isEndKnown
-    this.lowest = last
   }
 
   private track(hasFlipped: boolean, isFromTop: boolean): void {

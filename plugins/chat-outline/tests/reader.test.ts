@@ -4,7 +4,7 @@ import { expect, test } from 'claude-code/testing'
 import { Reader } from '../hooks/reader'
 import type { Source } from '../hooks/reader'
 import { Trail } from '../hooks/trail'
-import { CHAT, COMPACTED, fileOf, LISTED, row } from './fixtures'
+import { CHAT, COMPACTED, echo, fileOf, LISTED, row, WHOLE } from './fixtures'
 
 /** A session whose reads wait until the test answers them, in any order. */
 function session() {
@@ -96,6 +96,21 @@ test('a prompt placed late changes the trail once more: its dots may have been s
   await refresh
   expect(idsIn(trail)).toEqual(['u1', 'u2', 'late', 'u3'])
   expect(reader.revision).toBeGreaterThan(revision)
+})
+
+test("a command's echo, which no row tells of, has the list read again", async () => {
+  const { source, lists, trail, reader } = session()
+  reader.note('u1')
+  const first = reader.refresh(source)
+  lists[0]?.(CHAT)
+  await first
+  trail.report('a3', WHOLE)
+  expect(trail.isEchoOnScreen()).toBe(false)
+  reader.grow()
+  const second = reader.refresh(source)
+  lists[1]?.([...CHAT, echo('c1')])
+  await second
+  expect(trail.isEchoOnScreen()).toBe(true)
 })
 
 test('nothing is read until a message is missing', async () => {
