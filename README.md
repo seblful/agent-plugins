@@ -6,13 +6,14 @@ A curated collection of workflows for Claude Code, Codex, and OpenCode, grouped 
 
 ## Structure
 
-Five plugins, grouped by their target:
+Six plugins, grouped by their target:
 
 - **`/plugins/languages`** — acts on code in one language: Python and TypeScript practice, testing included, plus reproducible Jupyter notebooks — each the language layer over `code`'s language-agnostic skills
 - **`/plugins/code`** — acts on any codebase, in any language: review, bug diagnosis, refactoring, architectural deepening, keeping a project in sync with the template it came from, and clearing out stale branches and worktrees
 - **`/plugins/lenses`** — acts on you and the conversation: code maps, terse mode, plan grilling, and a teaching workspace
 - **`/plugins/meta`** — acts across all your projects: capturing bugs and ideas to a central GitHub backlog
 - **`/plugins/agent-rows`** — acts on Claude Code itself: a mod that draws each subagent's row in the agent list (Claude Code only)
+- **`/plugins/scroll-dots`** — acts on Claude Code itself: a mod that puts clickable dots beside the chat, one per prompt (Claude Code only)
 
 ## Installation
 
@@ -32,6 +33,7 @@ Then install plugins individually:
 /plugin install lenses@agent-plugins
 /plugin install meta@agent-plugins
 /plugin install agent-rows@agent-plugins
+/plugin install scroll-dots@agent-plugins
 ```
 
 Or browse them in `/plugin > Discover`.
@@ -48,7 +50,7 @@ codex plugin add lenses@agent-plugins
 codex plugin add meta@agent-plugins
 ```
 
-Pull new versions with `codex plugin marketplace upgrade`. The Claude subagents in `agents/` are not loaded; the skills they point to are. The `agent-rows` mod is Claude Code only.
+Pull new versions with `codex plugin marketplace upgrade`. The Claude subagents in `agents/` are not loaded; the skills they point to are. The `agent-rows` and `scroll-dots` mods are Claude Code only.
 
 ### OpenCode
 
@@ -120,6 +122,12 @@ And one workflow tidies the repository itself rather than its code:
 > Claude Code only. Once it is installed, remove `subagentStatusLine` from your settings: the mod draws in place of that command's output, so the command would keep running for nothing.
 
 - **agent-rows** (mod) — Draws each subagent's and teammate's row in the agent list. In the terminal: status and name, what it is doing, then a context bar, elapsed time, estimated cost (`~$0.42`; a `?` marks a model Claude Code had no price for), a token sparkline (a flat yellow line means it is waiting on a tool or stuck), model and effort. The stats drop right to left and the label is cut until the row fits, with the stats lined up at the right edge. On the desktop and in VS Code it is one line with the label last; on a phone, the stats alone under the app's own row. `waiting` marks an agent held on its own background work, a plan's approval, or an agent it started. A row your settings hide stays hidden.
+
+### scroll-dots
+
+> Claude Code only, in the fullscreen terminal layout (`/tui fullscreen`): elsewhere Claude Code gives a mod no transcript to scroll.
+
+- **scroll-dots** (mod) — A column of dots beside the chat, one for each prompt and skill command you sent. Click a dot to jump to that prompt; the dots of what is on screen light up as you scroll. It opens by itself in a terminal at least 144 columns wide; `/dots` opens it at any width and hides it, and the choice is kept for the next session. A resumed session has no dots for what came before its last `/compact`.
 
 ## Plugin Structure
 

@@ -1,7 +1,7 @@
 {
   "name": "agent-plugins",
   "description": "Curated coding assistant workflows for code, projects, and conversations, packaged as Claude Code plugins and Agent Skills.",
-  "version": "1.0.14",
+  "version": "1.0.15",
   "owner": {
     "name": "Aliaksei Chymba",
     "email": "alesha.chimba@gmail.com"
@@ -31,6 +31,11 @@
       "name": "agent-rows",
       "description": "A Claude Code mod that draws each subagent's and teammate's row in the agent list — status and name, what it is doing, then context used, elapsed time, estimated cost, token activity, model and effort. Fitted to the terminal's width, one line on the desktop and in VS Code, and the stats alone under a phone app's own row. Replaces a `subagentStatusLine` command. Claude Code only.",
       "source": "./plugins/agent-rows"
+    },
+    {
+      "name": "scroll-dots",
+      "description": "A Claude Code mod that puts a column of dots beside the chat, one for each prompt you sent. Click a dot to jump to that prompt; the dots of what is on screen light up as you scroll. `/dots` closes and reopens it. Needs the fullscreen terminal layout. Claude Code only.",
+      "source": "./plugins/scroll-dots"
     }
   ]
 }
