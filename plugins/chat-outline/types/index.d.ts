@@ -8,11 +8,12 @@ export type Span = { first: number; last: number }
 // The chat row that holds the dots' buttons, and what tells where on the screen it stands
 export type Rail = {
   id: string
-  isTopmost: boolean // counted from the chat's first row; else from its last
+  isTopmost: boolean // it stands at the chat's first row; else at its last
   isSure: boolean // else its place is a guess, and the row draws the dots itself
   height: number // the chat's, in rows
   pinned: number // rows of it that the pinned prompt takes
   columns: number // the window's
+  cards: string // the row that holds the dots' cards: those under it would be painted over them
 }
 
 declare module 'claude-code' {

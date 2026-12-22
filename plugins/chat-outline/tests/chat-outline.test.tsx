@@ -85,9 +85,9 @@ async function draw($: Kit, rows: Record<string, OnScreen | null>, view = VIEW) 
 }
 
 /** Draws the band above the prompt, which tells how tall the chat is: 9 rows and `maxRows`. */
-async function band($: Kit, maxRows: number, view: { agentId?: string; isScrolledBack?: boolean } = {}) {
+async function band($: Kit, maxRows: number, view: { agentId?: string; isScrolledBack?: boolean } = {}, isWorking = false) {
   const scroll = { offset: 0, bodyRows: maxRows }
-  const props = { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows, bodyColumns: 145, scroll, view }
+  const props = { hasSurvey: false, isCollapsed: false, isWorking, maxRows, bodyColumns: 145, scroll, view }
   const ui = await $.ui.mount({ ...SITE, component: 'AbovePrompt', requestId: 'band', viewport: { ...WINDOW, isFullscreen: true }, props })
   await ui.unmount()
 }
@@ -124,21 +124,23 @@ async function resting($: Kit): Promise<string> {
   return (await underlay($)).glyphs
 }
 
-/** What a click finds on this row: a button per dot, and the row the first is on. */
+/** What a click finds on this row: a button per dot, the chat row the first is on, and where from this row the chat is. */
 async function buttons($: Kit, rowId: string, onScreen: OnScreen) {
   const ui = await mount($, rowId, onScreen)
+  const chat = await ui.find({ key: 'chat' })
   const strip = await ui.find({ key: 'dots' })
   const found = await ui.findAll({ type: 'Button' })
   await ui.unmount()
-  return { top: strip?.props.top, labels: found.map(({ props }) => props.label) }
+  const labels = found.filter(({ props }) => !String(props.key).startsWith('blank-')).map(({ props }) => props.label)
+  return { chat: { top: chat?.props.top, bottom: chat?.props.bottom }, top: strip?.props.top, labels }
 }
 
-/** Whether the row's buttons wait for the pointer to show. */
+/** Whether the row's buttons are blank until the pointer is on them. */
 async function areWaiting($: Kit, rowId: string, onScreen: OnScreen) {
   const ui = await mount($, rowId, onScreen)
   const strip = await ui.find({ key: 'dots' })
   await ui.unmount()
-  return JSON.stringify(strip?.children[0]).split('"children"')[0]?.includes('"display":"none"')
+  return JSON.stringify(strip).includes('"display":"none"')
 }
 
 // The kit has no transcript to scroll and refuses `$.ui.scroll`: a test sees that a
@@ -190,7 +192,7 @@ test('the row at an edge of the screen holds the buttons, in the middle of the s
   await band($, 1)
   await draw($, { u1: null, a1: TOP_CUT, u2: WHOLE })
   await clock.advance(SETTLED)
-  expect(await buttons($, 'a1', TOP_CUT)).toEqual({ top: 4 + 3, labels })
+  expect(await buttons($, 'a1', TOP_CUT)).toEqual({ chat: { top: 4 }, top: 3, labels })
   expect((await buttons($, 'u2', WHOLE)).labels).toEqual([])
   expect(await underlay($)).toEqual({ top: 3, left: WINDOW.columns - 2, glyphs: '●●○' })
 
@@ -198,11 +200,11 @@ test('the row at an edge of the screen holds the buttons, in the middle of the s
   await band($, 1, SCROLLED)
   await draw($, { a1: null, u2: WHOLE, a2: END_CUT })
   await clock.advance(SETTLED)
-  expect(await buttons($, 'a2', END_CUT)).toEqual({ top: 5 + 1 - 10 + 3, labels })
+  expect(await buttons($, 'a2', END_CUT)).toEqual({ chat: { bottom: 4 }, top: 3, labels })
   expect((await buttons($, 'u2', WHOLE)).labels).toEqual([])
 })
 
-test('with no row cut, the message at the top holds the buttons and draws the dots', async ($, on) => {
+test('with no row cut, the last row holds the buttons at the foot, and the message at the top elsewhere', async ($, on) => {
   const { clock } = engine(on)
   await band($, 1, SCROLLED)
   await draw($, { u1: null, a1: null, u2: WHOLE, a2: END_CUT })
@@ -213,10 +215,17 @@ test('with no row cut, the message at the top holds the buttons and draws the do
   await band($, 1)
   await draw($, { u3: WHOLE, a3: WHOLE })
   await clock.advance(SETTLED)
-  expect((await buttons($, 'u3', WHOLE)).labels).toHaveLength(3)
-  // A tool's row may stand above u3: what the underlay drew might not match the buttons
+  expect(await buttons($, 'a3', WHOLE)).toMatchObject({ chat: { bottom: 0 }, top: 3 })
+  expect((await buttons($, 'u3', WHOLE)).labels).toEqual([])
+  expect(await resting($)).toBe('○○●')
+
+  await band($, 1, SCROLLED)
+  await draw($, { u3: null, a3: null, u2: WHOLE, a2: WHOLE })
+  await clock.advance(SETTLED)
+  expect((await buttons($, 'u2', WHOLE)).labels).toHaveLength(3)
+  // A tool's row may stand above u2: what the underlay drew might not match the buttons
   expect(await resting($)).toBe('')
-  expect(await areWaiting($, 'u3', WHOLE)).toBe(false)
+  expect(await areWaiting($, 'u2', WHOLE)).toBe(false)
 })
 
 test("another mod's rows above the prompt leave the last row's place a guess, not the first's", async ($, on) => {
@@ -238,7 +247,7 @@ test("another mod's rows above the prompt leave the last row's place a guess, no
   // A row that fills the screen is cut at both ends
   const filling = { first: 2, last: 9, of: 20 }
   expect(await drawn({ u2: null, a2: filling }, true)).toBe('○●○')
-  expect((await buttons($, 'a2', filling)).top).toBe(2 - 1 + 3)
+  expect(await buttons($, 'a2', filling)).toMatchObject({ chat: { top: 2 - 1 }, top: 3 })
 })
 
 test('the buttons show under the pointer alone, or always where nothing else draws the dots', async ($, on) => {
@@ -248,6 +257,10 @@ test('the buttons show under the pointer alone, or always where nothing else dra
   expect(await areWaiting($, 'a1', TOP_CUT)).toBe(false)
   await resting($)
   expect(await areWaiting($, 'a1', TOP_CUT)).toBe(true)
+  // Until then blank ones take the click, as of a pointer the chat was scrolled under
+  const ui = await mount($, 'a1', TOP_CUT)
+  expect(await refusal(() => ui.press({ key: 'blank-u2' }))).toContain(NO_SCROLL)
+  await ui.unmount()
 })
 
 test('a press asks for the jump', async ($, on) => {
@@ -447,7 +460,7 @@ test('the dots stay in the middle of the chat, whatever its height', async ($, o
     await band($, maxRows, view)
     await clock.advance(SETTLED)
     const offset = Math.floor((height - 3) / 2)
-    expect((await buttons($, 'a1', TOP_CUT)).top).toBe(4 - pinned + offset)
+    expect(await buttons($, 'a1', TOP_CUT)).toMatchObject({ chat: { top: 4 - pinned }, top: offset })
     expect((await underlay($)).top).toBe(offset)
   }
 })
@@ -550,7 +563,7 @@ test('a slow read of the messages does not lose the row at the top', async ($, o
   await draw($, { notice: WHOLE })
   await clock.advance(SETTLED)
   await clock.advance(200)
-  expect((await buttons($, 'u2', WHOLE)).labels).toHaveLength(3)
+  expect((await buttons($, 'notice', WHOLE)).labels).toHaveLength(3)
 })
 
 test('a prompt sent while Claude works gets a dot where it stands', async ($, on) => {
@@ -597,11 +610,45 @@ test('the card shows the prompt and how the reply starts, upwards at the foot of
   await clock.advance(SETTLED)
   const ui = await mount($, 'a1', TOP_CUT)
   const cards = []
-  for (const id of ['u1', 'u2', 'u3']) cards.push(JSON.stringify(await ui.find({ key: `row-${id}` })))
+  for (const id of ['u1', 'u2', 'u3']) cards.push(JSON.stringify(await ui.find({ key: `card-${id}` })))
   await ui.unmount()
   expect(cards[0]).toContain('reply one')
   // Below the last of rows 3 to 5, of 9, there is no room for a card and Claude Code's button
-  expect(cards.map(card => /"(top|bottom)":-1/.exec(card)?.[1])).toEqual(['top', 'top', 'bottom'])
+  expect(cards.map(card => /"(top|bottom)":\d/.exec(card)?.[0])).toEqual(['"top":2', '"top":3', '"bottom":2'])
+})
+
+/** The labels of the dots whose cards this drawing holds. */
+async function cardsIn(ui: Pick<Awaited<ReturnType<typeof mount>>, 'findAll' | 'unmount'>) {
+  const found = await ui.findAll({ type: 'Box' })
+  await ui.unmount()
+  return found.map(({ props }) => String(props.key)).filter(key => key.startsWith('card-'))
+}
+
+test('the last thing in the chat holds the cards: what stands under a row is painted over it', async ($, on) => {
+  const { clock } = engine(on)
+  on('ui.render', { component: 'Spinner' }, () => ({ type: 'Box', props: {}, children: [] }))
+  const spinner = () =>
+    $.ui.mount({
+      ...SITE,
+      component: 'Spinner',
+      requestId: 'session',
+      viewport: { ...WINDOW, isFullscreen: true },
+      props: { word: 'Working', message: null, suffix: '…', mode: 'thinking' },
+    })
+  const cards = ['card-u1', 'card-u2', 'card-u3']
+  await band($, 1)
+  await draw($, { a1: TOP_CUT, u2: WHOLE, a2: WHOLE })
+  await clock.advance(SETTLED)
+  expect((await buttons($, 'a1', TOP_CUT)).labels).toHaveLength(3)
+  expect(await cardsIn(await mount($, 'a1', TOP_CUT))).toEqual([])
+  expect(await cardsIn(await mount($, 'a2', WHOLE))).toEqual(cards)
+  expect((await buttons($, 'a2', WHOLE)).chat).toEqual({ bottom: 0 })
+  expect(await cardsIn(await spinner())).toEqual([])
+
+  await band($, 1, FOOT, true)
+  await clock.advance(SETTLED)
+  expect(await cardsIn(await mount($, 'a2', WHOLE))).toEqual([])
+  expect(await cardsIn(await spinner())).toEqual(cards)
 })
 
 const TWENTY = Array.from({ length: 20 }, (_, at): Dot => ({ id: `u${at}`, text: '', answer: null, reply: '', at }))
@@ -641,6 +688,16 @@ test('a click goes to the prompt, a second one to the answer, a third back', () 
   trail.clear()
   trail.arrive('u2')
   expect(trail.click(second)).toBe('u2')
+})
+
+test('a chat resumed with command output alone on screen has its dots', async ($, on) => {
+  const { clock } = engine(on)
+  await band($, 1)
+  await $.session.load({ messages: [] })
+  await draw($, { notice: WHOLE })
+  await clock.advance(SETTLED)
+  expect((await buttons($, 'notice', WHOLE)).labels).toHaveLength(3)
+  expect(await resting($)).toBe('○○○')
 })
 
 test('a new conversation starts with nothing on screen', () => {
@@ -721,6 +778,39 @@ test('a row that leaves the screen gives the buttons up', () => {
   carrier.report('a1', null)
   carrier.settle('u2', false)
   expect(carrier).toMatchObject({ id: 'u2', isSure: false })
+})
+
+test('the lowest row is the newest, but for those that come in at the top', () => {
+  const carrier = new Carrier()
+  const lowest = (rows: Record<string, OnScreen>, size: string) => {
+    for (const [id, seen] of Object.entries(rows)) carrier.report(id, seen)
+    carrier.settle('u2', true, false, size)
+    return carrier.lowest
+  }
+  expect(lowest({ a1: TOP_CUT, u2: WHOLE }, '80x24')).toBe('u2')
+  expect(lowest({ a2: WHOLE }, '80x24')).toBe('a2')
+  // The chat got shorter, and the window then taller
+  expect(lowest({ a1: WHOLE, u1: TOP_CUT }, '80x24')).toBe('a2')
+  expect(lowest({ u1: WHOLE, a0: WHOLE }, '80x40')).toBe('a2')
+  expect(lowest({ u3: WHOLE }, '80x40')).toBe('u3')
+})
+
+test('rows scrolled in from above stay above, however often they report', () => {
+  const carrier = new Carrier()
+  carrier.report('a1', TOP_CUT)
+  carrier.report('u2', WHOLE)
+  carrier.report('a2', END_CUT)
+  carrier.settle('a1', false)
+  expect(carrier.lowest).toBe('a2')
+  carrier.report('a1', WHOLE)
+  carrier.report('u1', END_CUT)
+  carrier.report('u1', WHOLE)
+  carrier.report('a2', null)
+  carrier.settle('u1', false)
+  expect(carrier).toMatchObject({ id: 'u1', isTopmost: true, isSure: false, lowest: 'u2' })
+  carrier.report('a2', WHOLE)
+  carrier.settle('u1', false)
+  expect(carrier.lowest).toBe('a2')
 })
 
 test('a far jump to the foot forgets the row that was cut at the top', () => {

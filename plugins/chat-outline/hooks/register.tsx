@@ -1,9 +1,10 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register, RenderInput } from 'claude-code'
+import type { EngineInterface, OnScreen, Register, RenderElement, RenderInput } from 'claude-code'
 
 import type { Rail } from '../types'
-import { Carrier } from './carrier'
-import { columnOf, drawButtons, drawDots, GUTTER } from './column'
+import { Carrier, SPINNER } from './carrier'
+import { columnOf, drawButtons, drawCards, drawDots, GUTTER } from './column'
+import type { Table } from './column'
 import { Trail } from './trail'
 
 const SETTLE_MS = 30 // one scroll redraws several rows; read them together
@@ -21,7 +22,7 @@ type Row = RenderInput<(typeof ROWS)[number], 'terminal'>
 
 const dots = atom({ plugin: 'chat-outline', key: 'dots' } as const, [], { shape: 'dots-3' }) // those drawn
 const onScreen = atom({ plugin: 'chat-outline', key: 'onScreen' } as const, null, { shape: 'span-1' })
-const rail = atom({ plugin: 'chat-outline', key: 'rail' } as const, null, { shape: 'rail-2' })
+const rail = atom({ plugin: 'chat-outline', key: 'rail' } as const, null, { shape: 'rail-3' })
 const isHidden = atom({ plugin: 'chat-outline', key: 'isHidden' } as const, false, { shape: 'isHidden-1' })
 
 // This load's own: a reload starts them over
@@ -31,7 +32,7 @@ const asked = new Set<string>()
 // Prompts drawn in the chat, perhaps not in the message list
 const unplaced = new Map<string, { text: string; tries: number }>()
 // The fullscreen window's size, the rows of it under the chat, and what the chat shows
-const chat = { windowRows: 0, columns: 0, foot: FOOT, isBandTaken: false, isScrolledBack: false, isAgentViewed: false, isDetailed: false }
+const chat = { windowRows: 0, columns: 0, foot: FOOT, isBandTaken: false, isScrolledBack: false, isWorking: false, isAgentViewed: false, isDetailed: false }
 let search = ''
 let isStale = false // the message list has grown
 let isUnsaved = false // it was read, and the dots drawn are not yet its own
@@ -59,13 +60,13 @@ async function reread($: EngineInterface): Promise<void> {
 }
 
 function railNow(): Rail | null {
-  const { id, isTopmost, isSure } = carrier
+  const { id, isTopmost, isSure, lowest } = carrier
   if (!id || trail.dots.length < 2 || chat.isAgentViewed || chat.isDetailed) return null
   // Counted from the chat's end, a row's place is off by what stands in the band
   const isPlaceSure = isSure && (isTopmost || !chat.isBandTaken)
   // Scrolled up, the chat's first row goes to the prompt Claude Code pins there
   const pinned = chat.isScrolledBack ? 1 : 0
-  return { id, isTopmost, isSure: isPlaceSure, height: chat.windowRows - chat.foot, pinned, columns: chat.columns }
+  return { id, isTopmost, isSure: isPlaceSure, height: chat.windowRows - chat.foot, pinned, columns: chat.columns, cards: lowest }
 }
 
 async function settle($: EngineInterface): Promise<void> {
@@ -74,7 +75,7 @@ async function settle($: EngineInterface): Promise<void> {
     await update($, dots, () => trail.matching(search))
     isUnsaved = false
   }
-  carrier.settle(trail.top(), !chat.isScrolledBack)
+  carrier.settle(trail.top(), !chat.isScrolledBack, chat.isWorking, `${chat.columns}x${chat.windowRows}`)
   const span = trail.settle()
   // A write redraws the rows, and a row drawn settles again: an equal one would never end
   if (JSON.stringify(railNow()) !== JSON.stringify(await read($, rail))) await update($, rail, railNow)
@@ -152,6 +153,21 @@ async function jump($: EngineInterface, rowId: string): Promise<void> {
   else trail.arrive(rowId)
 }
 
+/** What of the dots this row holds, in a box laid over the whole chat; null for none of them. */
+async function overlay($: EngineInterface, table: Table, rowId: string, seen: OnScreen): Promise<RenderElement | null> {
+  const now = await read($, rail)
+  if (now === null || (rowId !== now.id && rowId !== now.cards)) return null
+  const column = columnOf(await read($, dots), await read($, onScreen), now.height)
+  const isFromTop = rowId === now.id && now.isTopmost
+  const { Box } = table
+  return (
+    <Box key="chat" position="absolute" {...(isFromTop ? { top: seen.first - now.pinned } : { bottom: seen.of - 1 - seen.last })} right={0} width={0} height={now.height}>
+      {rowId === now.id && drawButtons(table, column, isUnderlaid && now.isSure, dot => jump($, trail.click(dot)))}
+      {rowId === now.cards && drawCards(table, column, now.columns)}
+    </Box>
+  )
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
@@ -217,13 +233,14 @@ export const register: Register = on => {
   // Draws nothing here: the band knows how much of the window is not the chat's
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.surface === 'terminal' && e.viewport?.isFullscreen) {
-      const { maxRows, view } = e.props
+      const { isWorking, maxRows, view } = e.props
       const { rows } = e.viewport
       // The prompt and what is under it take of the lower half what the band may not
       const foot = Math.floor(rows / 2) - maxRows
       chat.windowRows = rows
       chat.foot = foot > 0 ? foot : FOOT
       chat.isScrolledBack = view.isScrolledBack === true
+      chat.isWorking = isWorking
       chat.isAgentViewed = view.agentId !== undefined
       settleSoon($)
     }
@@ -248,31 +265,27 @@ export const register: Register = on => {
 
     const row = await next(e)
     if (await read($, isHidden)) return row
-    const rowId = rowIdOf(e)
     const seen = e.props.onScreen
     const table = $.ui.resolve(e)
     const { Box } = table
-    const now = seen ? await read($, rail) : null
-    if (!seen || now?.id !== rowId) {
-      return (
-        <Box flexDirection="column" paddingRight={GUTTER}>
-          {row}
-        </Box>
-      )
-    }
-
-    const column = columnOf(await read($, dots), await read($, onScreen), now.height)
-    const chatTop = now.isTopmost ? seen.first - now.pinned : seen.last + 1 - now.height
-    const isDrawnBelow = isUnderlaid && now.isSure
-    const reveal = { backgroundColor: 'userMessageBackground', display: 'none', hover: { display: 'flex' } } as const
     return (
       <Box flexDirection="column" paddingRight={GUTTER}>
         {row}
-        <Box key="dots" position="absolute" top={chatTop + column.offset} right={0} width={GUTTER} height={column.marks.length}>
-          <Box {...(isDrawnBelow ? reveal : {})}>
-            {drawButtons(table, column, now.columns, dot => jump($, trail.click(dot)))}
-          </Box>
-        </Box>
+        {seen && (await overlay($, table, rowIdOf(e), seen))}
+      </Box>
+    )
+  })
+
+  on('ui.render', { component: 'Spinner', surface: 'terminal' }, async ($, e, next) => {
+    const line = await next(e)
+    const table = $.ui.resolve(e)
+    const held = (await read($, isHidden)) ? null : await overlay($, table, SPINNER, { first: 0, last: 0, of: 1 })
+    if (!held) return line
+    const { Box } = table
+    return (
+      <Box flexDirection="column">
+        {line}
+        {held}
       </Box>
     )
   })

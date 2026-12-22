@@ -130,11 +130,12 @@ export class Trail {
     this.report(rowId, this.seen.get(rowId) ?? { first: 0, last: 0, of: 1 })
   }
 
-  /** The topmost message on screen: '' for none, and for the chat's first prompt, which has the banner above it. */
-  top(): string {
+  /** The topmost message on screen, if any is: '' for the chat's first prompt, which has the banner above it. */
+  top(): string | undefined {
     const latest = this.latest()
+    if (latest === undefined) return undefined
     const first = this.places.get(this.dots[0]?.id ?? '')?.row ?? 0
-    const top = latest === undefined ? 0 : this.edge(latest, -1)
+    const top = this.edge(latest, -1)
     return top > first ? (this.rows[top] ?? '') : ''
   }
 

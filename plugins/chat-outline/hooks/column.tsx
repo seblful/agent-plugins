@@ -8,7 +8,7 @@ const MARGIN = 2 // rows kept free above and below the dots
 const CARD_COLUMNS = 60 // at most
 const CARD_ROWS = 5 // a border, two rows of prompt, one of reply
 
-type Table = Pick<Elements['terminal'], 'Box' | 'Button' | 'Text'>
+export type Table = Pick<Elements['terminal'], 'Box' | 'Button' | 'Text'>
 
 type Mark = { dot: Dot; glyph: '●' | '○' | '·'; color: 'claude' | 'promptBorder' }
 
@@ -45,49 +45,84 @@ export function drawDots({ Box, Text }: Table, { marks }: Column): RenderElement
   )
 }
 
-/** The dots as buttons, each with a card that opens under the pointer, in a chat `columns` wide. */
-export function drawButtons(table: Table, column: Column, columns: number, press: (dot: Dot) => Promise<void>): RenderElement {
+/**
+ * The dots as buttons, each in another color under the pointer. Those drawn elsewhere at rest
+ * lie over blank ones: a chat scrolled under a resting pointer shows it nothing new, and is
+ * still clicked.
+ */
+export function drawButtons(table: Table, { marks, offset }: Column, isDrawnBelow: boolean, press: (dot: Dot) => Promise<void>): RenderElement {
   const { Box, Button, Text } = table
   return (
-    <Box flexDirection="column">
-      {column.marks.map(({ dot, glyph, color }, at) => {
-        // The chat's last row holds Claude Code's own button to the bottom
-        const isLow = column.offset + at + CARD_ROWS > column.height
-        return (
-          <Box key={`row-${dot.id}`} height={1}>
-            <Button key={dot.id} label={dot.text} plain onPress={() => press(dot)}>
-              <Text color={color}>{` ${glyph} `}</Text>
+    <Box key="dots" position="absolute" top={offset} right={0} width={GUTTER} height={marks.length} flexDirection="column" overflow="hidden">
+      {marks.map(({ dot, glyph, color }) => (
+        <Box key={`row-${dot.id}`} width={GUTTER} height={1} hover={{ scope: dot.id }}>
+          {isDrawnBelow && (
+            <Button key={`blank-${dot.id}`} label={dot.text} plain onPress={() => press(dot)}>
+              <Text>{' '.repeat(GUTTER)}</Text>
             </Button>
-            <Box
-              position="absolute"
-              {...(isLow ? { bottom: -1 } : { top: -1 })}
-              right={GUTTER}
-              backgroundColor="userMessageBackground"
-              display="none"
-              hover={{ display: 'flex' }}
-            >
-              {drawCard(table, dot, Math.min(CARD_COLUMNS, columns - 2 * GUTTER))}
-            </Box>
+          )}
+          {/* A button with a Box in it is not inverted under the pointer, but barred at its left: that column is cut off */}
+          <Box
+            position="absolute"
+            left={-1}
+            width={GUTTER + 1}
+            {...(isDrawnBelow ? { display: 'none', hover: { scope: dot.id, display: 'flex' } } : {})}
+          >
+            <Button key={dot.id} label={dot.text} plain onPress={() => press(dot)}>
+              <Box>
+                <Text color={color} hover={{ scope: dot.id, color: 'suggestion' }}>{` ${glyph} `}</Text>
+              </Box>
+            </Button>
           </Box>
-        )
-      })}
+        </Box>
+      ))}
     </Box>
   )
 }
 
+/** The dots' cards, each of which shows while the pointer is on its button, in whichever row that is. */
+export function drawCards(table: Table, { marks, offset, height }: Column, columns: number): RenderElement[] {
+  const { Box } = table
+  return marks.map(({ dot }, at) => {
+    const row = offset + at
+    // The chat's last row holds Claude Code's own button to the bottom
+    const isLow = row + CARD_ROWS > height
+    return (
+      <Box
+        key={`card-${dot.id}`}
+        position="absolute"
+        {...(isLow ? { bottom: height - row - 2 } : { top: row - 1 })}
+        right={GUTTER}
+        display="none"
+        hover={{ scope: dot.id, display: 'flex' }}
+      >
+        {drawCard(table, dot, Math.min(CARD_COLUMNS, columns - 2 * GUTTER))}
+      </Box>
+    )
+  })
+}
+
 function drawCard({ Box, Text }: Table, dot: Dot, columns: number): RenderElement {
   const room = columns - 4 // a border and a blank on both sides
-  const longest = Math.max([...dot.text].length, [...dot.reply].length)
+  const length = [...dot.text].length
+  const width = Math.min(room, Math.max(length, [...dot.reply].length)) + 4
+  const rows = 2 + (length > room ? 2 : 1) + (dot.reply === '' ? 0 : 1)
   return (
-    <Box width={Math.min(room, longest) + 4} paddingX={1} flexDirection="column" borderStyle="round" borderColor="promptBorder">
-      <Text color="text" maxLines={2}>
-        {dot.text}
-      </Text>
-      {dot.reply !== '' && (
-        <Text dimColor wrap="truncate-end">
-          {dot.reply}
-        </Text>
-      )}
+    <Box width={width}>
+      {/* Blanks, or the chat's text would show between the card's own and touch its border */}
+      <Box position="absolute" left={-1} flexDirection="column">
+        {Array.from({ length: rows }, () => (
+          <Text>{' '.repeat(width + 1)}</Text>
+        ))}
+      </Box>
+      <Box width={width} paddingX={1} flexDirection="column" borderStyle="round" borderColor="promptBorder">
+        <Text maxLines={2}>{dot.text}</Text>
+        {dot.reply !== '' && (
+          <Text dimColor wrap="truncate-end">
+            {dot.reply}
+          </Text>
+        )}
+      </Box>
     </Box>
   )
 }

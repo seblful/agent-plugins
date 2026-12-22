@@ -2,20 +2,26 @@ import type { OnScreen } from 'claude-code'
 
 import { isCutAbove, isCutBelow } from './cut'
 
+export const SPINNER = 'Spinner' // the last thing in the chat while Claude works
+
 /**
  * Which row on screen carries the dots' buttons. Claude Code scrolls the chat for a
  * click on a button in the chat, not on what floats over it, so a row holds them, and
- * it has to know where on the screen it stands: one the screen cuts does.
+ * it has to know where on the screen it stands: one the screen cuts does, and at the
+ * chat's foot the last one.
  */
 export class Carrier {
   id = ''
-  isTopmost = false // its first row on screen is the screen's own; else its last is
-  isSure = false // the screen cuts it; else its place is a guess, and rows may stand above it
-  private seen = new Map<string, OnScreen>()
+  isTopmost = false // its first row on screen is the chat's own; else its last is
+  isSure = false // the screen cuts it, or it is the chat's last; else rows may stand above it
+  lowest = '' // the last row on screen
+  private seen = new Map<string, OnScreen>() // from the top down, but for a row put in between
   private moved = new Set<string>() // the rows that changed place since `settle`
-  private isOld = false // one of them was known before
+  private added = new Set<string>() // those of them not known before
+  private hasRisen = false // the rows moved down the screen, so new ones come in above them
   private isLeaving = false
   private wasAtFoot = true
+  private size = ''
   private above = '' // the row cut at the top
   private below = '' // the row cut at the bottom
 
@@ -23,8 +29,9 @@ export class Carrier {
     const was = this.seen.get(id)
     // A row drawn again where it stood says nothing of a scroll
     if (seen ? was?.first === seen.first && was.last === seen.last && was.of === seen.of : !was) return
-    this.isOld ||= was !== undefined
+    if (was && seen && !this.added.has(id)) this.hasRisen = seen.first < was.first || seen.last < was.last
     this.moved.add(id)
+    if (!was) this.added.add(id)
     if (seen) this.seen.set(id, seen)
     else this.seen.delete(id)
   }
@@ -34,32 +41,47 @@ export class Carrier {
     this.isLeaving = true
   }
 
-  /** `topmost` is the message thought to be the first on screen, if any is. */
-  settle(topmost: string, isAtFoot: boolean): void {
-    if (this.moved.size > 0) this.track(isAtFoot !== this.wasAtFoot)
+  /**
+   * `topmost` is the message thought to be the first on screen: '' where the chat itself
+   * starts there, undefined with none on screen. `size` is the window's.
+   */
+  settle(topmost: string | undefined, isAtFoot: boolean, isWorking = false, size = this.size): void {
+    if (this.moved.size > 0) this.track(isAtFoot !== this.wasAtFoot, size !== this.size || (this.hasRisen && !isAtFoot))
     this.wasAtFoot = isAtFoot
+    this.size = size
     // The last row comes first: those under a row are painted over what it holds. At
     // its foot the chat has none cut below, though one may have gone without a report
-    const last = isAtFoot ? '' : this.below
-    this.id = last || this.above || (this.seen.has(topmost) ? topmost : '')
-    this.isTopmost = last === '' || last === this.above
-    this.isSure = (last || this.above) !== ''
+    const below = isAtFoot ? '' : this.below
+    const last = isAtFoot && isWorking ? SPINNER : below || ([...this.seen.keys()].at(-1) ?? '')
+    // With none cut, a row no mod is told of may stand at the top. At the foot the last row tells
+    const guess = !isAtFoot && this.seen.has(topmost ?? '') ? topmost : last
+    const cut = below || this.above
+    this.id = cut || (topmost === '' ? '' : (guess ?? ''))
+    this.isTopmost = this.id === (cut ? this.above : topmost)
+    this.isSure = cut !== '' || isAtFoot
+    this.lowest = last
   }
 
-  private track(hasFlipped: boolean): void {
+  private track(hasFlipped: boolean, isFromTop: boolean): void {
+    // A new row comes last, unless it came in at the top: cut there, scrolled in or shown by a larger window
+    const isFirst = ([id, seen]: [string, OnScreen]) => this.added.has(id) && (isFromTop || isCutAbove(seen))
+    const rows = [...this.seen]
+    this.seen = new Map([...rows.filter(isFirst), ...rows.filter(row => !isFirst(row))])
+
     const moved = [...this.seen].filter(([id]) => this.moved.has(id))
     const above = moved.findLast(([, seen]) => isCutAbove(seen))?.[0]
     const below = moved.findLast(([, seen]) => isCutBelow(seen))?.[0]
     // A far jump leaves its rows without a report: new rows alone, with one cut or the
     // foot reached or left, mean the old are all gone. Else a new row was just added
-    const isElsewhere = !this.isOld && (hasFlipped || (above ?? below) !== undefined)
+    const isElsewhere = this.added.size === this.moved.size && (hasFlipped || (above ?? below) !== undefined)
     if (isElsewhere) this.seen = new Map(moved)
     // A row that did not move is still cut where it was
     const isGone = isElsewhere || this.isLeaving
     this.above = above ?? (!isGone && isCutAbove(this.seen.get(this.above)) ? this.above : '')
     this.below = below ?? (!isGone && isCutBelow(this.seen.get(this.below)) ? this.below : '')
     this.moved.clear()
-    this.isOld = false
+    this.added.clear()
+    this.hasRisen = false
     this.isLeaving = false
   }
 }
