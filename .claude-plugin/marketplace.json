@@ -1,7 +1,7 @@
 {
   "name": "agent-plugins",
   "description": "Curated coding assistant workflows for code and projects, packaged as Claude Code plugins and Agent Skills.",
-  "version": "1.0.19",
+  "version": "1.0.20",
   "owner": {
     "name": "Aliaksei Chymba",
     "email": "alesha.chimba@gmail.com"
@@ -29,7 +29,7 @@
     },
     {
       "name": "chat-outline",
-      "description": "A Claude Code mod that puts a column of dots beside the chat, one per prompt. Click a dot to jump to its prompt, and again for Claude's answer; point at one to read the prompt; Alt+Up and Alt+Down step through them; those on screen are lit. `/outline` hides and shows the dots, `/outline <text>` keeps those whose prompt holds the text. Needs the fullscreen terminal layout. Claude Code only.",
+      "description": "A Claude Code mod that puts a column of dots beside the chat, one per prompt. Click a dot to jump to its prompt, and again for Claude's answer; point at one to read the prompt and how the answer starts; Alt+Up and Alt+Down step through them; those on screen are lit. `/outline` hides and shows the dots, `/outline <text>` jumps to the last prompt that holds the text and keeps the dots of those that do. Needs the fullscreen terminal layout. Claude Code only.",
       "source": "./plugins/chat-outline"
     }
   ],

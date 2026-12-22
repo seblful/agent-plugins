@@ -1,20 +1,26 @@
-// `at` is its place among all the prompts; `answer` the last text Claude wrote under it
-export type Dot = { id: string; text: string; answer: string | null; at: number }
+// `at` is its place among all the prompts; `answer` is the last message Claude wrote
+// under it, and `reply` how that message starts
+export type Dot = { id: string; text: string; answer: string | null; reply: string; at: number }
 
 // The first and last exchange with a row on screen, by their `at`
 export type Span = { first: number; last: number }
 
-// The chat row that holds the dots' buttons, whether it is the first on screen, the
-// columns of the chat, and whether the chat is scrolled to its end
-export type Carried = { id: string; isTopmost: boolean; columns: number; isAtEnd: boolean }
+// The chat row that holds the dots' buttons, and what tells where on the screen it stands
+export type Rail = {
+  id: string
+  isTopmost: boolean // counted from the chat's first row; else from its last
+  isSure: boolean // else its place is a guess, and the row draws the dots itself
+  height: number // the chat's, in rows
+  pinned: number // rows of it that the pinned prompt takes
+  columns: number // the window's
+}
 
 declare module 'claude-code' {
   interface PluginState {
     'chat-outline': {
       dots: Shaped<Dot[]>
       onScreen: Shaped<Span | null>
-      search: Shaped<string>
-      carrier: Shaped<Carried | null>
+      rail: Shaped<Rail | null>
       isHidden: Shaped<boolean>
     }
   }
