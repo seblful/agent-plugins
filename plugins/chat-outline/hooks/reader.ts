@@ -69,6 +69,7 @@ export class Reader {
         const later = this.trail.has(id) ? undefined : await messages({ after: id })
         if (own < this.oldest) return isRecallDue
         const isPlaced = this.trail.has(id) || (Array.isArray(later) && this.trail.place(id, prompt.text, later[0]?.uuid ?? ''))
+        if (isPlaced) this.revision += 1 // the dots may have been saved during the wait
         // Refused for a moment, or for good: a row still waiting, one behind a compaction
         prompt.tries += 1
         if (isPlaced || prompt.tries === PLACINGS) this.unplaced.delete(id)

@@ -84,6 +84,20 @@ test('a transcript read before a rewind does not count, though the chat starts w
   expect(idsIn(trail)).toEqual(['u1', 'u2', 'u3', 'late'])
 })
 
+test('a prompt placed late changes the trail once more: its dots may have been saved during the wait', async () => {
+  const { source, lists, trail, reader } = session()
+  reader.note('late', 'sent mid-turn')
+  const refresh = reader.refresh(source)
+  lists[0]?.(CHAT)
+  while (lists.length < 2) await Promise.resolve() // it asks what follows the prompt
+  const { revision } = reader
+  expect(idsIn(trail)).toEqual(['u1', 'u2', 'u3'])
+  lists[1]?.(CHAT.slice(4))
+  await refresh
+  expect(idsIn(trail)).toEqual(['u1', 'u2', 'late', 'u3'])
+  expect(reader.revision).toBeGreaterThan(revision)
+})
+
 test('nothing is read until a message is missing', async () => {
   const { source, lists, reader } = session()
   expect(await reader.refresh(source)).toBe(false)

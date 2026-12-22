@@ -1,7 +1,7 @@
 {
   "name": "agent-plugins",
   "description": "Curated coding assistant workflows for code and projects, packaged as Claude Code plugins and Agent Skills.",
-  "version": "1.0.24",
+  "version": "1.0.25",
   "owner": {
     "name": "Aliaksei Chymba",
     "email": "alesha.chimba@gmail.com"
