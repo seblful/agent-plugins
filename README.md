@@ -14,7 +14,6 @@ Add the marketplace, then install the plugins you want:
 /plugin marketplace add seblful/agent-plugins
 /plugin install code@agent-plugins
 /plugin install languages@agent-plugins
-/plugin install lenses@agent-plugins
 /plugin install meta@agent-plugins
 /plugin install agent-rows@agent-plugins
 /plugin install chat-outline@agent-plugins
@@ -33,7 +32,6 @@ claude plugin update code@agent-plugins
 codex plugin marketplace add seblful/agent-plugins
 codex plugin add code@agent-plugins
 codex plugin add languages@agent-plugins
-codex plugin add lenses@agent-plugins
 codex plugin add meta@agent-plugins
 ```
 
@@ -51,7 +49,7 @@ Copy whole directories, and a plugin's skills together: a workflow reads its sib
 
 ## Use
 
-Ask for a workflow by name — “use `code-sweep` on `src/`” — or type its slash command in Claude Code, such as `/code:code-sweep`. Your assistant also picks most skills by itself when a request matches. In Claude Code, `refactor-interfaces`, `update-from-template`, and everything in `lenses` start only when you type them.
+Ask for a workflow by name — “use `code-sweep` on `src/`” — or type its slash command in Claude Code, such as `/code:code-sweep`. Your assistant also picks most skills by itself when a request matches. In Claude Code, `refactor-interfaces` and `update-from-template` start only when you type them.
 
 ## Plugins
 
@@ -84,15 +82,6 @@ How the principles in `code` are written in one language. The stack each skill n
 - **typescript-code** (skill) — strict compiler settings, types that narrow, promises, and Vitest.
 - **python-notebooks** (skill) — Jupyter notebooks that survive Restart & Run All.
 
-### lenses
-
-How you and your assistant work together, rather than what the code says.
-
-- **zoom-out** (skill) — maps the modules and callers around code you don't know.
-- **grill-me** (skill) — questions your plan one decision at a time and ends in a decision table.
-- **teach** (skill) — a course over many sessions, with interactive lessons in a workspace of its own.
-- **caveman** (skill) — very terse replies until you say "normal mode".
-
 ### meta
 
 > Requires the `gh` CLI, authenticated, and an `ISSUES_REPO` env var set to an `owner/name` backlog repo (`CLAUDE_ISSUES_REPO` also works). There is no default.
@@ -117,4 +106,4 @@ Open an issue or PR to suggest a skill, fix a bug, or improve a description. [AG
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Some skills in `code` and `lenses` began as copies from [mattpocock/skills](https://github.com/mattpocock/skills), also MIT; each plugin's `THIRD_PARTY_NOTICES.md` lists them.
+MIT — see [LICENSE](LICENSE). Some skills in `code` began as copies from [mattpocock/skills](https://github.com/mattpocock/skills), also MIT; its `THIRD_PARTY_NOTICES.md` lists them.

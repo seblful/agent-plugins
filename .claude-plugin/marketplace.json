@@ -1,7 +1,7 @@
 {
   "name": "agent-plugins",
-  "description": "Curated coding assistant workflows for code, projects, and conversations, packaged as Claude Code plugins and Agent Skills.",
-  "version": "1.0.17",
+  "description": "Curated coding assistant workflows for code and projects, packaged as Claude Code plugins and Agent Skills.",
+  "version": "1.0.18",
   "owner": {
     "name": "Aliaksei Chymba",
     "email": "alesha.chimba@gmail.com"
@@ -16,11 +16,6 @@
       "name": "code",
       "description": "Language-agnostic tools for working on a codebase that already exists — reviewing a change, diagnosing a hard bug, sweeping implementations for defects, deepening shallow interfaces, condensing documentation into short, focused docs, re-syncing a project with the template it came from, and clearing out the branches and worktrees a repo has outgrown. Every routine audits before it touches anything, and each workflow skill pairs with the reference skill that defines its vocabulary.",
       "source": "./plugins/code"
-    },
-    {
-      "name": "lenses",
-      "description": "Tools that change how you and your coding assistant work rather than what the code says — a high-level map of an unfamiliar area, an ultra-compressed terse mode, a one-question-at-a-time plan interview, and a stateful multi-session teaching workspace.",
-      "source": "./plugins/lenses"
     },
     {
       "name": "meta",
@@ -39,6 +34,7 @@
     }
   ],
   "renames": {
-    "scroll-dots": "chat-outline"
+    "scroll-dots": "chat-outline",
+    "lenses": null
   }
 }
