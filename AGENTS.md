@@ -16,7 +16,7 @@ A coding assistant workflow repository for Claude Code, Codex, and OpenCode. Plu
 
 **A skill reaches only its own directory or a sibling skill's** (`../<sibling>/…`, relative to its `SKILL.md`). Both install layouts keep a plugin's skills side by side, so these paths work in every assistant; `../../` and `$CLAUDE_PLUGIN_ROOT` do not. A file several skills share becomes its own reference skill.
 
-Process and reference are paired: `code-sweep` ↔ `code-smells`, `refactor-interfaces` ↔ `codebase-design`, `docs-sweep` ↔ `writing-docs`. The workflow loads its reference skill by name — never copy it in.
+Process and reference are paired: `code-sweep` ↔ `code-smells`, `refactor-interfaces` and `restructure` ↔ `codebase-design`, `docs-sweep` ↔ `writing-docs`, `harness-review` ↔ `agent-design`. The workflow loads its reference skill by name — never copy it in.
 
 ## Layout and frontmatter
 
@@ -70,7 +70,7 @@ for h in plugins/*/hooks/hooks.json; do [ -e "$h" ] || continue; claude plugin t
 
 **A script change ships with a test** in `tests/`, red before the fix and green after.
 
-**A changed description or workflow in `code` runs its evals** — `plugins/code/evals/`, one directory per case. They call the model on your account, so CI does not run them:
+**A changed description or workflow in a plugin that has evals runs them** — `plugins/<name>/evals/`, one directory per case. They call the model on your account, so CI does not run them:
 
 ```bash
 claude plugin eval plugins/code --scaffold --no-publish --threshold 0.6   # three runs per arm; --runs 1 while iterating

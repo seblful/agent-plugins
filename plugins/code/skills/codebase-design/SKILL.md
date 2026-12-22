@@ -45,4 +45,5 @@ Design **deep modules**: a lot of behaviour behind a small interface, placed at 
 ## Going deeper
 
 - [DEEPENING.md](DEEPENING.md) — deepening a cluster given its dependencies: dependency categories, seam discipline, replace-don't-layer testing.
+- [LAYOUT.md](LAYOUT.md) — the same vocabulary for folders, packages, and apps: grouping, dependency direction, layout signals and false positives. `/restructure` judges by it.
 - [REPORT-TEMPLATE.html](REPORT-TEMPLATE.html) — the page `/refactor-interfaces` fills in: fixed styling, fixed diagram vocabulary, one card per candidate. Fill its slots; never restyle it.

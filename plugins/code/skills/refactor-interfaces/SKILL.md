@@ -8,9 +8,9 @@ disable-model-invocation: true
 
 # Refactor Interfaces
 
-Turn shallow modules into deep ones. **Load the `codebase-design` skill** and use its vocabulary exactly; name modules in the codebase's own domain terms. Load the language skill for each language in scope when it is installed (`python-code`, `typescript-code`) — it says how an interface is spelled there.
+Turn shallow modules into deep ones. **Load the `codebase-design` skill** and use its vocabulary exactly; name modules in the codebase's own domain terms. Load the language skill for each language in scope when it is installed (`python-code`, `typescript-code`, `react-code`) — it says how an interface is spelled there.
 
-**Scope test: would the fix change what a caller must know?** Yes → in scope. No → it belongs to `/code-sweep`; mention it in one line, never as a candidate.
+**Scope test: would the fix change what a caller must know?** Yes → in scope. No → it belongs to `/code-sweep`, or to `/restructure` when code only sits in the wrong folder; mention it in one line, never as a candidate.
 
 ## Phase 1 — Explore
 

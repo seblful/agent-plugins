@@ -1,6 +1,6 @@
 ---
 name: code-smells
-description: "Language-agnostic catalog of implementation smells with fixes and the false positives to suppress — correctness and robustness defects, bad practice and non-idiomatic code, duplication, dead weight, complexity. Use when code-sweep or code-reviewer runs, when reviewing code for defects or bad practice, or when the user asks what to look for in a file. Not for interface, seam, or module-shape smells (codebase-design), markdown docs (writing-docs), or one language's traps (python-code, typescript-code)."
+description: "Language-agnostic catalog of implementation smells with fixes and the false positives to suppress — correctness and robustness defects, bad practice and non-idiomatic code, duplication, dead weight, complexity. Use when code-sweep or code-reviewer runs, when reviewing code for defects or bad practice, or when the user asks what to look for in a file. Not for interface, seam, or module-shape smells (codebase-design), markdown docs (writing-docs), or one language's traps (python-code, typescript-code, react-code)."
 ---
 
 # Code Smells

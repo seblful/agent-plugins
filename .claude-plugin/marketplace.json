@@ -1,7 +1,7 @@
 {
   "name": "agent-plugins",
   "description": "Curated coding assistant workflows for code and projects, packaged as Claude Code plugins and Agent Skills.",
-  "version": "1.0.19",
+  "version": "1.0.20",
   "owner": {
     "name": "Aliaksei Chymba",
     "email": "alesha.chimba@gmail.com"
@@ -9,13 +9,18 @@
   "plugins": [
     {
       "name": "languages",
-      "description": "Per-language practice for Python and TypeScript — how the general principles are spelled in each language (types, boundaries, errors, async, tests), the traps easy to miss in it, and reproducible Jupyter notebooks. Opinionated defaults for a greenfield project; a project's own stack always outranks them.",
+      "description": "Per-language practice for Python, TypeScript, and React — how the general principles are spelled in each (types, boundaries, errors, async, state, tests), the traps easy to miss in it, and reproducible Jupyter notebooks. Opinionated defaults for a greenfield project; a project's own stack always outranks them.",
       "source": "./plugins/languages"
     },
     {
       "name": "code",
-      "description": "Language-agnostic tools for working on a codebase that already exists — reviewing a change, diagnosing a hard bug, sweeping implementations for defects, deepening shallow interfaces, condensing documentation into short, focused docs, re-syncing a project with the template it came from, and clearing out the branches and worktrees a repo has outgrown. Every routine audits before it touches anything, and each workflow skill pairs with the reference skill that defines its vocabulary.",
+      "description": "Language-agnostic tools for working on a codebase that already exists — reviewing a change, diagnosing a hard bug, sweeping implementations for defects, deepening shallow interfaces, restructuring a repository's layout, condensing documentation into short, focused docs, re-syncing a project with the template it came from, and clearing out the branches and worktrees a repo has outgrown. Every routine audits before it touches anything, and each workflow skill pairs with the reference skill that defines its vocabulary.",
       "source": "./plugins/code"
+    },
+    {
+      "name": "agents",
+      "description": "Tools for building LLM agents and assistants, in any framework — reviewing the harness around the model for what the prompt, the tools, and the code each decide, what context each call gets, and how state changes, from the code and from traces of real runs. The review changes nothing until you approve, and pairs with the reference skill that defines its vocabulary.",
+      "source": "./plugins/agents"
     },
     {
       "name": "meta",

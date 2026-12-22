@@ -26,13 +26,14 @@ When the sweep turns up one of these, **list it as a handoff and do not fix it**
 | --- | --- |
 | Performance problem — work repeated per item, quadratic hot path, unbounded growth | the `diagnosing-bugs` skill (measure first) |
 | Shallow module, wrong seam, interface redesign | `/refactor-interfaces` |
+| Code in the wrong folder or package, import cycles | `/restructure` |
 | Bloated, sprawling, or outdated **markdown** | `/docs-sweep` |
 
 ## Phase 0 — Bound the sweep and take a baseline
 
 **Bound it.** List the source directories and the exclusions — vendored and generated code, migrations, lockfiles, fixtures, dependency and build output. Read the project's own conventions first — its assistant instructions, context docs, and decision records, where they exist: **a convention mistaken for a smell is the most expensive false positive.**
 
-**Load the catalogs.** The `code-smells` skill, plus the language skill for each language in scope when it is installed — `python-code`, `typescript-code`. A language skill adds that language's traps and its own *Not a finding* list.
+**Load the catalogs.** The `code-smells` skill, plus the language skill for each language in scope when it is installed — `python-code`, `typescript-code`, `react-code`. A language skill adds that language's traps and its own *Not a finding* list.
 
 **Take a baseline.** Find the project's verification commands by role — **test, type-check, lint, build** — from its build config, task runner, and CI. Run each **before touching anything** and record whether it exists and whether it is green now. A red baseline is fine; you must know which failures you inherited. Every Phase 4 batch re-runs exactly these.
 
