@@ -1,0 +1,13 @@
+{
+  "name": "ops",
+  "version": "0.3.6",
+  "description": "Take an app from its repository to production, and keep a backlog across all your projects — deploying through GitLab CI and Coolify with proof that the new commit is live, and capturing bugs, features, tasks, and ideas from any session into one GitHub repo you configure.",
+  "author": {
+    "name": "Aliaksei Chymba",
+    "email": "alesha.chimba@gmail.com"
+  },
+  "homepage": "https://github.com/seblful/agent-plugins",
+  "repository": "https://github.com/seblful/agent-plugins",
+  "license": "MIT",
+  "keywords": ["deploy", "coolify", "gitlab", "ci-cd", "rollback", "workflow", "github", "issues", "backlog"]
+}

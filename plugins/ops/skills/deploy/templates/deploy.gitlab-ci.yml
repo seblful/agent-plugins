@@ -1,0 +1,29 @@
+# Deploys the default branch to Coolify, and stays red until the new commit is live.
+# Merge this job into .gitlab-ci.yml; fill every <...>, and drop the lines marked optional
+# that do not apply.
+deploy:
+  stage: deploy
+  image: buildpack-deps:trixie-scm  # has git and curl, all deploy.sh needs
+  tags: [<runner tag>]  # optional: only where the runner takes tagged jobs
+  needs: [<every job that must pass before a release>]
+  environment:
+    name: production  # the scope of COOLIFY_TOKEN
+    url: <https://the.live.address>
+  resource_group: production  # one deploy at a time
+  interruptible: false  # a new push must not cut a deploy off half way
+  timeout: 30m  # longer than DEPLOY_TIMEOUT, so deploy.sh is the one to say what failed
+  cache: []
+  variables:
+    GIT_DEPTH: "1"
+    # None of these is a secret: without COOLIFY_TOKEN they deploy nothing.
+    COOLIFY_URL: <https://coolify.example.com>
+    COOLIFY_APPS: <application uuid>
+    HEALTH_URLS: <https://the.live.address/health>
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual  # optional: a person presses the button
+      allow_failure: true  # with manual: or every later stage waits for the button
+  script:
+    - sh deploy/deploy.sh

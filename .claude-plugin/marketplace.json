@@ -1,7 +1,7 @@
 {
   "name": "agent-plugins",
   "description": "Curated coding assistant workflows for code and projects, packaged as Claude Code plugins and Agent Skills.",
-  "version": "1.0.20",
+  "version": "1.0.21",
   "owner": {
     "name": "Aliaksei Chymba",
     "email": "alesha.chimba@gmail.com"
@@ -18,9 +18,9 @@
       "source": "./plugins/code"
     },
     {
-      "name": "meta",
-      "description": "Tools that act across all your projects rather than inside one codebase — capturing bugs, features, tasks, and ideas from any session into a central backlog repo you configure.",
-      "source": "./plugins/meta"
+      "name": "ops",
+      "description": "Take an app from its repository to production, and keep a backlog across all your projects — deploying through GitLab CI and Coolify with proof that the new commit is live, and capturing bugs, features, tasks, and ideas from any session into one GitHub repo you configure.",
+      "source": "./plugins/ops"
     },
     {
       "name": "agent-rows",
@@ -35,6 +35,7 @@
   ],
   "renames": {
     "scroll-dots": "chat-outline",
-    "lenses": null
+    "lenses": null,
+    "meta": "ops"
   }
 }

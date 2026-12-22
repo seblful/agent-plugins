@@ -14,7 +14,7 @@ Add the marketplace, then install the plugins you want:
 /plugin marketplace add seblful/agent-plugins
 /plugin install code@agent-plugins
 /plugin install languages@agent-plugins
-/plugin install meta@agent-plugins
+/plugin install ops@agent-plugins
 /plugin install agent-rows@agent-plugins
 /plugin install chat-outline@agent-plugins
 ```
@@ -32,7 +32,7 @@ claude plugin update code@agent-plugins
 codex plugin marketplace add seblful/agent-plugins
 codex plugin add code@agent-plugins
 codex plugin add languages@agent-plugins
-codex plugin add meta@agent-plugins
+codex plugin add ops@agent-plugins
 ```
 
 Pull new versions with `codex plugin marketplace upgrade`. Codex loads the skills, not the Claude subagents in `agents/` or the mods.
@@ -49,7 +49,7 @@ Copy whole directories, and a plugin's skills together: a workflow reads its sib
 
 ## Use
 
-Ask for a workflow by name — “use `code-sweep` on `src/`” — or type its slash command in Claude Code, such as `/code:code-sweep`. Your assistant also picks most skills by itself when a request matches. In Claude Code, `refactor-interfaces` and `update-from-template` start only when you type them.
+Ask for a workflow by name — “use `code-sweep` on `src/`” — or type its slash command in Claude Code, such as `/code:code-sweep`. Your assistant also picks most skills by itself when a request matches. In Claude Code, `refactor-interfaces`, `update-from-template`, and `deploy` start only when you type them.
 
 ## Plugins
 
@@ -82,11 +82,12 @@ How the principles in `code` are written in one language. The stack each skill n
 - **typescript-code** (skill) — strict compiler settings, types that narrow, promises, and Vitest.
 - **python-notebooks** (skill) — Jupyter notebooks that survive Restart & Run All.
 
-### meta
+### ops
 
-> Requires the `gh` CLI, authenticated, and an `ISSUES_REPO` env var set to an `owner/name` backlog repo (`CLAUDE_ISSUES_REPO` also works). There is no default.
+Getting work out of the door, and keeping track of what is left.
 
-- **issue** (skill) — files a bug, feature, task, or idea from any session in that repo, after checking for duplicates and showing you the draft.
+- **deploy** (skill) — takes an app from its repo to production with GitLab CI and [Coolify](https://coolify.io), or repairs or rolls back a deployment it already has. It shows one plan and changes nothing until you approve, then releases and checks that the live site runs the new commit. Needs the `glab` CLI, authenticated, and `COOLIFY_URL` and `COOLIFY_TOKEN` in the environment. Your app's secrets stay with you: a script you run sends them.
+- **issue** (skill) — files a bug, feature, task, or idea from any session in your backlog repo, after checking for duplicates and showing you the draft. Needs the `gh` CLI, authenticated, and an `ISSUES_REPO` env var set to that repo as `owner/name` (`CLAUDE_ISSUES_REPO` also works). There is no default.
 
 ### agent-rows
 
