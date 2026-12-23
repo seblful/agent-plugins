@@ -8,7 +8,7 @@ export type Span = { first: number; last: number }
 // The chat rows that hold the dots' buttons, and what tells where on the screen the dots stand
 export type Rail = {
   holders: string[] // the last is the lowest, and holds the cards: rows under a card's would be painted over it
-  isCovered: boolean // a fill may cover the underlay's dots: the rows draw theirs at rest too
+  isCovered: boolean // a fill, of a command's echo or a row clicked open, may cover the underlay's dots: the rows draw theirs at rest too
   height: number // the chat's, in rows
   from: number // the first dot with a row of its own, where they do not all fit
   columns: number // the window's

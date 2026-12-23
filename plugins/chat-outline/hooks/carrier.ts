@@ -13,6 +13,7 @@ type View = {
   isWorking?: boolean
   size?: string
   isEchoOnScreen?: boolean // a command's echo may be: its fill covers what is drawn above it
+  isVerbose?: boolean // every row is drawn in full, so none was clicked open
 }
 
 /**
@@ -22,8 +23,9 @@ type View = {
  */
 export class Carrier {
   holders: string[] = [] // the lowest last; none in a chat shorter than the screen
-  isCovered = false // an echo's fill may lie over the underlay's dots
+  isCovered = false // a fill, an echo's or that of a row clicked open, may lie over the underlay's dots
   private seen = new Map<string, OnScreen>() // from the top down, but for a row put in between
+  private opened = new Set<string>() // the rows drawn in full: one clicked open is filled as wide as the chat
   private moved = new Set<string>() // the rows that changed place since `settle`
   private added = new Set<string>() // those of them not known before
   private hasRisen = false // the rows moved down the screen, so new ones come in above them
@@ -33,8 +35,10 @@ export class Carrier {
   private above = '' // the row cut at the top
   private below = '' // the row cut at the bottom
 
-  report(id: string, seen: OnScreen | null): void {
+  report(id: string, seen: OnScreen | null, isOpened = false): void {
     if (id === STARTING) return
+    if (isOpened) this.opened.add(id)
+    else this.opened.delete(id)
     const was = this.seen.get(id)
     // A row drawn again where it stood says nothing of a scroll
     if (seen ? was?.first === seen.first && was.last === seen.last && was.of === seen.of : !was) return
@@ -54,7 +58,7 @@ export class Carrier {
    * `topmost` is the message thought to be the first on screen: '' where the chat itself
    * starts there, undefined with none on screen. `size` is the window's.
    */
-  settle(topmost: string | undefined, { isAtFoot, isWorking = false, size = this.size, isEchoOnScreen = false }: View): void {
+  settle(topmost: string | undefined, { isAtFoot, isWorking = false, size = this.size, isEchoOnScreen = false, isVerbose = false }: View): void {
     if (this.moved.size > 0) this.track(isAtFoot !== this.wasAtFoot, size !== this.size || (this.hasRisen && !isAtFoot))
     this.wasAtFoot = isAtFoot
     this.size = size
@@ -62,7 +66,7 @@ export class Carrier {
     const below = isAtFoot ? '' : this.below
     const rows = [...this.seen.keys()]
     const lowest = isAtFoot && isWorking ? SPINNER : below || rows.at(-1)
-    this.isCovered = isEchoOnScreen || rows.some(id => id.startsWith(OUTPUT))
+    this.isCovered = isEchoOnScreen || rows.some(id => id.startsWith(OUTPUT) || (!isVerbose && this.opened.has(id)))
     if (!lowest || (!below && !this.above && topmost === '')) {
       this.holders = []
       return

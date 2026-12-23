@@ -699,6 +699,33 @@ test("a command's echo on screen has the rows draw the dots too: its gray hides 
   expect(await areWaiting($, 'u2', TOP_CUT)).toBe(true)
 })
 
+test('a group clicked open draws one column of dots: the rows in it have none', async ($, on) => {
+  const { clock } = engine(on)
+  const site = { ...SITE, viewport: { ...WINDOW, isFullscreen: true } } as const
+  const call = { tool_use_id: 't1', tool: 'Bash', input: { command: 'ls' }, isRunning: false, isErrored: false, isInterrupted: false }
+  const group = (isExpanded: boolean) =>
+    $.ui.mount({ ...site, component: 'ToolGroup', requestId: 'g1', props: { calls: [call], isActive: false, isExpanded, onScreen: END_CUT } })
+  const nested = () => $.ui.mount({ ...site, component: 'ToolUse', requestId: 't1', props: { ...call, isExpanded: true, onScreen: END_CUT } })
+  const dotsIn = async (mounting: ReturnType<typeof group> | ReturnType<typeof nested>) => {
+    const ui = await mounting
+    const strip = await ui.find({ key: 'dots' })
+    await ui.unmount()
+    return strip && { isAtRest: !JSON.stringify(strip).includes('"display":"none"') }
+  }
+  await underlay($)
+  await draw($, { a1: TOP_CUT, u2: WHOLE })
+  await dotsIn(group(false))
+  await clock.advance(SETTLED)
+  expect(await dotsIn(group(false))).toEqual({ isAtRest: false })
+
+  await dotsIn(group(true))
+  await dotsIn(nested())
+  await clock.advance(SETTLED)
+  // Its fill hides those of the underlay
+  expect(await dotsIn(group(true))).toEqual({ isAtRest: true })
+  expect(await dotsIn(nested())).toBeUndefined()
+})
+
 test('a transcript read while the dots are written is drawn too', async ($, on) => {
   const { clock } = engine(on, () => LISTED, { transcript: () => fileOf(COMPACTED) })
   on('state.set', async (_, e, next) => {

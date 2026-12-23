@@ -141,6 +141,23 @@ test('the row a command has while it starts is not kept: it goes without a repor
   expect(carrier.holders).toEqual(['a1', 'a2'])
 })
 
+test('a row clicked open is filled over the dots until it is closed or gone; in a verbose chat none is', () => {
+  const carrier = new Carrier()
+  carrier.report('a1', TOP_CUT)
+  carrier.report('ToolResult t1', WHOLE, true)
+  carrier.settle('a1', { isAtFoot: true })
+  expect(carrier.isCovered).toBe(true)
+  carrier.settle('a1', { isAtFoot: true, isVerbose: true })
+  expect(carrier.isCovered).toBe(false)
+  carrier.report('ToolResult t1', WHOLE)
+  carrier.settle('a1', { isAtFoot: true })
+  expect(carrier.isCovered).toBe(false)
+  carrier.report('ToolResult t1', WHOLE, true)
+  carrier.report('ToolResult t1', null, true)
+  carrier.settle('a1', { isAtFoot: true })
+  expect(carrier.isCovered).toBe(false)
+})
+
 test("a command's output has its echo above it", () => {
   const carrier = new Carrier()
   carrier.report('CommandOutput c1', WHOLE)

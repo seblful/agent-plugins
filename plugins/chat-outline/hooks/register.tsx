@@ -39,6 +39,7 @@ let from = 0 // the first dot with a row of its own, where they do not all fit
 let isDue = false
 // Whether the chat's own rows are drawn in full, as ctrl+o's transcript draws them; undefined until a row tells
 let isVerbose: boolean | undefined
+const grouped = new Set<string>() // the tool calls that groups hold
 let isUnderlaid = false // Claude Code raises no underlay under reduced motion: the row then draws the dots itself
 
 // Claude Code lets `$` go to this file's own functions alone: the classes get what they need of it
@@ -80,6 +81,7 @@ async function settle($: EngineInterface): Promise<void> {
     isAtFoot: !chat.isScrolledBack,
     size: `${chat.columns}x${chat.windowRows}`,
     isEchoOnScreen: trail.isEchoOnScreen(),
+    isVerbose,
   })
   const span = trail.settle()
   from = openFrom(trail.matching(search), span, chatRows(), from)
@@ -123,13 +125,20 @@ function isMessage(e: Row): boolean {
   return e.component === 'UserMessage' || e.component === 'AssistantMessage'
 }
 
+/** Whether a group that was clicked open draws this row inside its own, which has the gutter and the dots already. */
+function isNested(e: Row): boolean {
+  if (e.component === 'ToolGroup') for (const { tool_use_id: id } of e.props.calls) if (id) grouped.add(id)
+  return e.component === 'ToolUse' && grouped.has(e.props.tool_use_id)
+}
+
 /** Keeps what a row tells as it is drawn: where it stands, and that the message list has grown. */
 function note(e: Row): void {
   const rowId = rowIdOf(e)
   const seen = e.props.onScreen
   const isPrompt = e.component === 'UserMessage' && PERSON.has(e.props.origin.kind)
   if ((isPrompt || e.component === 'TurnDuration') && e.props.isExpanded !== undefined) noteExpanded(e.props.isExpanded)
-  if (seen !== undefined) carrier.report(rowId, seen)
+  const isOpened = 'isExpanded' in e.props && e.props.isExpanded === true
+  if (seen !== undefined) carrier.report(rowId, seen, isOpened)
   if (!isMessage(e)) return
 
   jumper.note(rowId)
@@ -260,7 +269,7 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: ROWS }, async ($, e, next) => {
-    if (e.surface !== 'terminal' || !e.viewport?.isFullscreen) return next(e)
+    if (e.surface !== 'terminal' || !e.viewport?.isFullscreen || isNested(e)) return next(e)
     chat.columns = e.viewport.columns
     chat.windowRows ||= e.viewport.rows
     note(e)
@@ -296,7 +305,7 @@ export const register: Register = on => {
 
   // At rest the dots are drawn here, as text selected across a chat row would copy
   // them. Nothing here takes a click: under the pointer the row draws its buttons. Nor
-  // does anything show over a fill: with a command's echo on screen the rows draw the dots too
+  // does anything show over a fill: with a command's echo or a row clicked open on screen the rows draw the dots too
   on('ui.render', { component: 'Underlay' }, async ($, e, next) => {
     isUnderlaid = true
     if (chat.isDetailed) {
